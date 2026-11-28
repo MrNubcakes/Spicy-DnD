@@ -9,8 +9,36 @@ const MODEL = 'claude-haiku-5-5';
 const MAX_EVENTS = 8;
 const MAX_CHARS = 1200;
 // Narrator voice (Deepgram Aura-2 on Workers AI). Needs a Workers AI binding named AI.
-const VOICE = 'helena';
-const VOICES = ['helena', 'delia', 'thalia', 'luna', 'andromeda', 'aurora', 'harmonia', 'iris'];
+const VOICE = 'odysseus';
+const VOICES = ['amalthea','andromeda','apollo','arcas','aries','asteria','athena','atlas','aurora','callista','cora','cordelia','delia','draco','electra','harmonia','helena','hera','hermes','hyperion','iris','janus','juno','jupiter','luna','mars','minerva','neptune','odysseus','ophelia','orion','orpheus','pandora','phoebe','pluto','saturn','thalia','theia','vesta','zeus'];
+
+// GET /speak?v=voice&t=text streams MP3 so the app can start playing right away.
+// Same text + voice is cached at the edge, so repeated lines (scene openings) are instant and free.
+async function speak(request, env, url, origin, headers, ctx) {
+  const referer = request.headers.get('Referer') || '';
+  const okOrigin = ALLOWED_ORIGINS.includes(origin) || ALLOWED_ORIGINS.some(o => referer.startsWith(o + '/'));
+  if (!okOrigin) return new Response(JSON.stringify({ error: 'origin not allowed' }), { status: 403, headers });
+  if (!env.AI) return new Response(JSON.stringify({ error: 'missing Workers AI binding named AI' }), { status: 500, headers });
+  let text = '', voice = '';
+  if (request.method === 'GET') { text = url.searchParams.get('t') || ''; voice = url.searchParams.get('v') || ''; }
+  else { try { const b = await request.json(); text = b.text || ''; voice = b.voice || ''; } catch { return new Response(JSON.stringify({ error: 'bad json' }), { status: 400, headers }); } }
+  text = String(text).replace(/\s+/g, ' ').trim().slice(0, 700);
+  if (!text) return new Response(JSON.stringify({ error: 'no text' }), { status: 400, headers });
+  voice = VOICES.includes(voice) ? voice : VOICE;
+  const cacheKey = new Request('https://tts.cache/' + voice + '/' + encodeURIComponent(text));
+  const cache = caches.default;
+  const hit = await cache.match(cacheKey);
+  const audioHeaders = { 'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0], 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=604800' };
+  if (hit) return new Response(hit.body, { headers: audioHeaders });
+  try {
+    const audio = await env.AI.run('@cf/deepgram/aura-2-en', { text, speaker: voice, encoding: 'mp3' });
+    const [a, b] = audio.tee();
+    ctx.waitUntil(new Response(b).arrayBuffer().then(buf => cache.put(cacheKey, new Response(buf, { headers: audioHeaders }))).catch(() => {}));
+    return new Response(a, { headers: audioHeaders });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: 'voice unavailable', detail: String(e).slice(0, 200) }), { status: 502, headers });
+  }
+}
 
 const SYSTEM = `You are the narrator for a two-hero fantasy dungeon crawl played by a couple.
 Rewrite the game events you are given as vivid narration in 1 to 3 short sentences, second person plural or using the heroes' names.
@@ -24,33 +52,22 @@ function cors(origin) {
   const ok = ALLOWED_ORIGINS.includes(origin);
   return {
     'Access-Control-Allow-Origin': ok ? origin : ALLOWED_ORIGINS[0],
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Vary': 'Origin',
   };
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
     const headers = { ...cors(origin), 'Content-Type': 'application/json' };
     if (request.method === 'OPTIONS') return new Response(null, { headers });
+    { const u = new URL(request.url); if (u.pathname === '/speak') return speak(request, env, u, origin, headers, ctx); }
     if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'POST only' }), { status: 405, headers });
     if (!ALLOWED_ORIGINS.includes(origin)) return new Response(JSON.stringify({ error: 'origin not allowed' }), { status: 403, headers });
-    const path = new URL(request.url).pathname;
-    if (path === '/speak') {
-      if (!env.AI) return new Response(JSON.stringify({ error: 'missing Workers AI binding named AI' }), { status: 500, headers });
-      let b; try { b = await request.json(); } catch { return new Response(JSON.stringify({ error: 'bad json' }), { status: 400, headers }); }
-      const text = String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, 700);
-      if (!text) return new Response(JSON.stringify({ error: 'no text' }), { status: 400, headers });
-      const voice = VOICES.includes(b.voice) ? b.voice : VOICE;
-      try {
-        const audio = await env.AI.run('@cf/deepgram/aura-2-en', { text, speaker: voice, encoding: 'mp3' });
-        return new Response(audio, { headers: { ...cors(origin), 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } });
-      } catch (e) {
-        return new Response(JSON.stringify({ error: 'voice unavailable', detail: String(e).slice(0, 200) }), { status: 502, headers });
-      }
-    }
+    const url = new URL(request.url);
+    if (url.pathname === '/speak') return speak(request, env, url, origin, headers, ctx);
     if (!env.ANTHROPIC_API_KEY) return new Response(JSON.stringify({ error: 'missing ANTHROPIC_API_KEY secret' }), { status: 500, headers });
 
     let body;
