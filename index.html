@@ -735,22 +735,43 @@ async function pumpVoice(){
     }
   }finally{VBUSY=false}
 }
-function say(text){if(!text||voiceMode()==='off')return;VQ.push(String(text));if(VQ.length>3)VQ=VQ.slice(-3);pumpVoice()}
+function say(text){if(!text||voiceMode()==='off')return;VQ.push(String(text));if(VQ.length>6)VQ=VQ.slice(-6);pumpVoice()}
 function stopVoice(){VQ=[];try{VAUDIO&&VAUDIO.pause()}catch(e){}try{(VPOOL||[]).forEach(a=>a.pause())}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+let VTURN=null;
+const TURN_LINES=[n=>`${n}, your move.`,n=>`Your turn, ${n}.`,n=>`${n}... what will you do?`,n=>`All eyes on you, ${n}.`];
+function flushTurn(force){
+  if(!VTURN)return;
+  const A=TABLE?TS.adv:ADV;
+  const ready=force||S.ai===false||!A||(A.narr?.ln||0)>=VTURN.ln||Date.now()-VTURN.t>6000;
+  if(!ready){setTimeout(()=>flushTurn(),700);return}
+  const n=VTURN.name;VTURN=null;
+  const ht=A&&A.order?.[A.ti]?.[0]==='h'?S_heroes()[+A.order[A.ti][1]]:null;
+  if(ht&&ht.name===n)say(TURN_LINES[Math.floor(Math.random()*TURN_LINES.length)](n));
+}
+const S_heroes=()=>TABLE?TS.heroes:S.heroes;
 function voiceWatch(A){
   if(!A||voiceMode()==='off')return;
   const sc=Math.min(A.sc,4),st=STORY[sc]?.steps[A.st];
   const key=`${A.sc}.${A.st}.${A.done?1:0}`;
-  if(!VSEEN.key){VSEEN.key=key;VSEEN.narr=A.narr?.ln||0;return}
+  const tk=A.order?.[A.ti]&&st?.t==='fight'&&!A.cleared&&!A.lost?`${key}.${A.round}.${A.ti}`:'';
+  if(!VSEEN.key){VSEEN.key=key;VSEEN.narr=A.narr?.ln||0;VSEEN.turn=tk;return}
   if(key!==VSEEN.key){
     VSEEN.key=key;
     if(A.done)say('Fáfnir falls. The hoard is yours.');
-    else if(A.st===0)say(STORY[sc].read);
-    else if(st&&st.text&&st.t!=='rest')say(st.text);
+    else{
+      if(A.st===0)say(STORY[sc].read);
+      if(st&&st.t==='rest')say('You catch your breath before going deeper. Now is the time to recharge.');
+      else if(st&&st.text)say(st.text);
+    }
     if(st&&st.t==='rest'&&STORY[sc+1])prewarm(STORY[sc+1].read);
   }
   const n=A.narr;
   if(S.ai!==false&&n&&n.text&&(n.ln||0)>VSEEN.narr){VSEEN.narr=n.ln;say(n.text)}
+  if(tk&&tk!==VSEEN.turn){
+    VSEEN.turn=tk;
+    const k=A.order[A.ti];
+    if(k[0]==='h'){const h=S_heroes()[+k[1]];if(h&&h.hp>0){VTURN={name:h.name,ln:A.ln||0,t:Date.now()};setTimeout(()=>flushTurn(),400)}}
+  }
 }
 function commitAdv(A){
   const prevLn=ADV?.ln||0;
@@ -1342,7 +1363,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.17.0';
+const APPV='1.18.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
