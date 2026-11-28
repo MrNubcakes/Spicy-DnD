@@ -51,6 +51,8 @@ h2{font-size:22px;margin:0 0 12px}
 .head{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .name{font-size:24px;font-weight:800;background:none;border:0;padding:2px 0;width:100%;font-family:Cinzel,serif}
 .hp{font-family:Cinzel,serif;font-size:30px;white-space:nowrap}
+.head .name{flex:1 1 auto;width:auto}
+.head .hp{flex:none}
 .hp small{font-size:15px;color:var(--dim);font-family:Inter,sans-serif}
 .lab{font-size:14px;color:var(--dim);margin:12px 0 6px}
 .layers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
@@ -88,9 +90,10 @@ h2{font-size:22px;margin:0 0 12px}
 .item button{min-height:36px;padding:4px 10px;font-size:13px}
 .note{font-size:13px;color:var(--dim)}
 .log{font-size:14px;color:var(--dim);max-height:120px;overflow:auto;margin-top:8px}
-.banner{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:30;background:var(--ember);color:#2a0508;font-weight:700;padding:14px 20px;border-radius:14px;max-width:min(92vw,520px);text-align:center;box-shadow:0 10px 30px #0008;animation:drop .35s ease-out}
+.toasts{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:30;display:grid;gap:8px;width:max-content;max-width:min(92vw,520px);pointer-events:none}
+.banner{background:var(--ember);color:#2a0508;font-weight:700;padding:14px 20px;border-radius:14px;max-width:min(92vw,520px);text-align:center;box-shadow:0 10px 30px #0008;animation:drop .35s ease-out}
 .banner.cool{background:var(--mana);color:#04121d}
-@keyframes drop{from{transform:translate(-50%,-20px);opacity:0}}
+@keyframes drop{from{transform:translateY(-20px);opacity:0}}
 .veil{position:fixed;inset:0;z-index:40;background:#0b0204cc;display:grid;place-items:center;padding:16px}
 .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(100%,460px);max-height:90vh;overflow:auto}
 .modal h2{margin-bottom:8px}
@@ -129,7 +132,12 @@ h2{font-size:22px;margin:0 0 12px}
 .choice{display:grid;gap:10px;margin-top:12px}
 .choice button{text-align:left;padding:14px}
 .choice button span{display:block;font-weight:400;font-size:14px;color:var(--dim)}
-@media(max-width:760px){.sheets,.lower{grid-template-columns:minmax(0,1fr)}}
+.sheets.duo{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+.sheet.mini .layers{gap:5px}
+.sheet.mini .name{font-size:20px}
+.sheet.mini .gem{width:16px;height:16px}
+#onlineBtn.off::after{content:" · offline";color:var(--ember2)}
+@media(max-width:760px){.sheets,.lower,.sheets.duo{grid-template-columns:minmax(0,1fr)}.top button{min-height:40px;padding:6px 11px;font-size:14px}#sceneName{flex:1 1 100%;order:-1;font-size:15px}}
 @media(max-width:420px){.addcard{grid-template-columns:minmax(0,1fr) auto}.addcard button{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -141,6 +149,7 @@ h2{font-size:22px;margin:0 0 12px}
     <button id="prevScene" aria-label="Previous scene">‹</button>
     <b id="sceneName">Scene 1</b>
     <button id="nextScene" aria-label="Next scene">›</button>
+    <button id="onlineBtn">Play online</button>
     <button id="modeBtn">Dice: app</button>
     <button id="pauseBtn" class="hot">Pause</button>
   </div>
@@ -156,8 +165,6 @@ h2{font-size:22px;margin:0 0 12px}
       <div class="row" style="margin-top:8px"><label for="mod" class="note">Modifier</label><input id="mod" type="number" value="0" style="width:84px"><label for="dc" class="note">DC</label><input id="dc" type="number" placeholder="none" style="width:84px"></div>
       <div class="row" style="margin-top:8px"><div class="seg" id="adv"><button data-adv="0" class="on">Normal</button><button data-adv="1">Advantage</button><button data-adv="-1">Disadvantage</button></div></div>
       <p class="note" id="ownNote" hidden>You are rolling your own dice. The app will ask for your totals.</p>
-      <form class="row" id="ownForm" style="margin-top:8px"><label for="ownRoll" class="note">Rolled real dice?</label><input id="ownRoll" type="number" inputmode="numeric" placeholder="Total" style="width:96px"><button type="submit">Show</button></form>
-      <label class="row note" style="margin-top:8px;gap:8px"><input type="checkbox" id="manual" style="width:22px;height:22px"> Roll my own dice for abilities</label>
       <div class="result" id="result">–</div>
       <div class="hist" id="hist">Tap a die to roll</div>
     </div>
@@ -170,8 +177,8 @@ h2{font-size:22px;margin:0 0 12px}
         <select id="cardTier" aria-label="Heat"><option value="1">1 flame</option><option value="2">2 flames</option><option value="3">3 flames</option></select>
         <button class="hot" type="submit">Add</button>
       </form>
-      <p class="note">Cards stay face down. Each of you adds yours in secret; the list stays hidden unless you open it.</p>
-      <div class="row"><button id="showList">Show cards</button><button id="resetGame">New game</button></div>
+      <p class="note" id="deckNote"></p>
+      <div class="row"><button id="showList">Show my cards</button><button id="resetGame">New game</button></div>
       <div class="list" id="list" hidden></div>
       <div class="log" id="log"></div>
     </div>
@@ -190,10 +197,14 @@ const ABIL=[
   [{n:'Cure Wounds',c:2,d:'Heal 1d8+6, touch',heal:[1,8,6]},{n:'Healing Word',c:2,d:'Heal 1d4+5, 60 ft',heal:[1,4,5]},{n:'Guiding Bolt',c:2,d:'+5 to hit, 4d6',r:[4,6,0]},{n:'Bless',c:3,d:'+1d4 attacks & saves'}]
 ];
 const SAMPLE=[['A 30-second kiss, somewhere your partner picks',1],['Tell your partner the first thing you noticed about them tonight',1],['Slow dance to one song',1],['Your partner picks the next item you take off',1],['A back rub until the next turn starts',1]];
-const fresh=()=>({scene:0,heroes:[{name:'Kael',hp:30,mana:6,max:6,u2:false,u3:false,kiss:false},{name:'Lira',hp:30,mana:8,max:8,u2:false,u3:false,kiss:false}],deck:SAMPLE.map(([t,f])=>({t,f,used:false,sample:true})),log:[]});
+const FB={apiKey:"AIzaSyCi14ovxImVWK5QYShCyxAkqfEYul5nELc",authDomain:"game-night-c72bd.firebaseapp.com",databaseURL:"https://game-night-c72bd-default-rtdb.firebaseio.com",projectId:"game-night-c72bd",storageBucket:"game-night-c72bd.firebasestorage.app",messagingSenderId:"475605337534",appId:"1:475605337534:web:c1294b4826fbaed1eb65ef"};
+const FBV='10.14.1';
+const freshHeroes=()=>[{name:'Kael',hp:30,mana:6,max:6,u2:false,u3:false,kiss:false},{name:'Lira',hp:30,mana:8,max:8,u2:false,u3:false,kiss:false}];
+const fresh=()=>({scene:0,heroes:freshHeroes(),deck:SAMPLE.map(([t,f])=>({t,f,used:false,sample:true})),log:[]});
 let S;
 try{S=JSON.parse(localStorage.getItem('sd-state'))}catch(e){}
 if(!S||!S.heroes)S=window.claude?.hot?.data?.heroes?window.claude.hot.data:fresh();
+if(!Array.isArray(S.deck))S.deck=[];if(!Array.isArray(S.log))S.log=[];
 const save=()=>{try{localStorage.setItem('sd-state',JSON.stringify(S))}catch(e){}};
 window.claude?.hot?.snapshot?.(()=>S);
 const $=id=>document.getElementById(id);
@@ -202,50 +213,178 @@ const roll=(n,s)=>{let t=0;for(let i=0;i<n;i++)t+=1+Math.floor(Math.random()*s);
 const layers=hp=>Math.ceil(Math.max(0,hp)/6);
 const fl=n=>'✦'.repeat(n);
 
-function log(m){S.log.unshift(m);S.log=S.log.slice(0,30);save()}
-function banner(m,cool){const b=document.createElement('div');b.className='banner'+(cool?' cool':'');b.textContent=m;document.body.appendChild(b);setTimeout(()=>b.remove(),2600)}
+/* ---------- online room ---------- */
+let R=null;      // {id,key,ref,uid,name}
+let RD=[];       // room deck, decrypted: {id,t,f,used,by}
+const online=()=>!!R;
+const ME=()=>online()?S.room.me:null;
+const deck=()=>online()?RD:S.deck;
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=a=>{let s='';new Uint8Array(a).forEach(x=>s+=String.fromCharCode(x));return btoa(s)};
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(name,pass){
+  const n=name.trim().toLowerCase();
+  const h=await crypto.subtle.digest('SHA-256',te.encode('sd-room|'+n+'|'+pass));
+  const id=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40);
+  const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('sd-salt|'+n),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  return {id,key};
+}
+async function enc(key,t){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(t));return {iv:b64(iv),ct:b64(ct)}}
+async function dec(key,o){try{return td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},key,ub64(o.ct)))}catch(e){return null}}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+src));document.head.appendChild(s)})}
+async function loadFB(){
+  if(window.firebase?.database)return;
+  const b=`https://www.gstatic.com/firebasejs/${FBV}/`;
+  await loadScript(b+'firebase-app-compat.js');
+  await loadScript(b+'firebase-auth-compat.js');
+  await loadScript(b+'firebase-database-compat.js');
+}
+const cleanHero=h=>({name:String(h?.name||'Hero').slice(0,24),hp:Math.max(0,Math.min(30,+h?.hp||0)),mana:Math.max(0,+h?.mana||0),max:+h?.max||6,u2:!!h?.u2,u3:!!h?.u3,kiss:!!h?.kiss});
+function pushHero(...idx){if(!R)return;idx.forEach(i=>R.ref.child('heroes/'+i).update(cleanHero(S.heroes[i])).catch(()=>{}))}
+function pushScene(){if(R)R.ref.child('scene').set(S.scene).catch(()=>{})}
+async function join(name,pass,me,copy){
+  await loadFB();
+  if(!firebase.apps.length)firebase.initializeApp(FB);
+  const cred=await firebase.auth().signInAnonymously();
+  const uid=cred.user.uid;
+  const {id,key}=await derive(name,pass);
+  const ref=firebase.database().ref('rooms/'+id);
+  const v=(await ref.get()).val();
+  let created=false;
+  if(!v){created=true;await ref.set({created:Date.now(),scene:0,heroes:freshHeroes()})}
+  const prevOwner=v?.heroes?.[me]?.owner;
+  await ref.child('heroes/'+me+'/owner').set(uid);
+  if(!S.room)S.local={heroes:S.heroes,scene:S.scene};
+  R={id,key,ref,uid,name:name.trim()};RD=[];
+  S.room={name:name.trim(),pass,me};save();
+  if(created){for(const [t,f] of SAMPLE)ref.child('deck').push({f,...await enc(key,t),by:uid,used:false})}
+  if(copy){for(const c of S.deck.filter(c=>!c.sample))ref.child('deck').push({f:c.f,...await enc(key,c.t),by:uid,used:false})}
+  listen();
+  return {created,taken:prevOwner&&prevOwner!==uid};
+}
+function listen(){
+  const ref=R.ref;let first=true;
+  ref.child('heroes').on('value',snap=>{
+    const h=snap.val();if(!h)return;const quiet=first;first=false;
+    [0,1].forEach(i=>{
+      if(!h[i])return;
+      const nh=cleanHero(h[i]),oh=S.heroes[i];
+      const o=layers(oh.hp),n=layers(nh.hp);
+      if(nh.hp!==oh.hp&&!quiet){
+        if(i===ME()){if(n<o)banner(n===0?`You're down! ${S.heroes[1-i].name} draws a forfeit.`:`Take off ${o-n>1?(o-n)+' items':'one item'}.`);else if(n>o)banner(`Put ${n-o>1?(n-o)+' items':'one item'} back on. The healer picks.`,true)}
+        else{if(n<o)banner(n===0?`${nh.name} is down! Draw their forfeit.`:`${nh.name} lost ${o-n>1?(o-n)+' layers':'a layer'}.`);else if(n>o)banner(`${nh.name} got ${n-o>1?(n-o)+' layers':'a layer'} back.`,true)}
+      }
+      S.heroes[i]=nh;
+    });
+    render();
+  });
+  ref.child('scene').on('value',snap=>{const v=+snap.val()||0;if(v!==S.scene){S.scene=v;render()}});
+  const d=ref.child('deck');
+  d.on('child_added',async snap=>{const v=snap.val();if(!v||!R)return;const t=await dec(R.key,v);if(t==null)return;if(RD.some(c=>c.id===snap.key))return;RD.push({id:snap.key,t,f:+v.f||1,used:!!v.used,by:v.by});renderDeck()});
+  d.on('child_changed',snap=>{const c=RD.find(c=>c.id===snap.key);if(c){c.used=!!snap.val()?.used;renderDeck()}});
+  d.on('child_removed',snap=>{RD=RD.filter(c=>c.id!==snap.key);renderDeck()});
+  ref.child('pause').on('value',s=>$('pause').classList.toggle('on',!!s.val()));
+  firebase.database().ref('.info/connected').on('value',s=>{$('onlineBtn').classList.toggle('off',!s.val())});
+}
+function leave(){
+  if(R){R.ref.off();R.ref.child('heroes').off();R.ref.child('scene').off();R.ref.child('deck').off();R.ref.child('pause').off();$('pause').classList.remove('on');try{firebase.database().ref('.info/connected').off()}catch(e){}}
+  R=null;RD=[];
+  if(S.local){S.heroes=S.local.heroes;S.scene=S.local.scene}
+  delete S.room;delete S.local;save();render();
+}
+function onlineModal(){
+  if(R){
+    modal(`<h2>Room: ${esc(R.name)}</h2><p class="note">You're playing <b>${esc(S.heroes[ME()].name)}</b> on this phone. Cards in this room are encrypted with your passphrase.</p><div class="row"><button class="cool" data-act="swap">Switch to ${esc(S.heroes[1-ME()].name)}</button><button class="hot" data-act="leave">Leave room</button><button data-act="close">Close</button></div>`);
+    return;
+  }
+  const n=S.deck.filter(c=>!c.sample).length;
+  modal(`<h2>Play online</h2><p class="note">Both phones join the same room name and passphrase. Each phone runs one hero, and you share one deck.</p>
+  <form id="joinF" style="display:grid;gap:10px">
+    <label class="note" for="rName">Room name</label><input id="rName" required maxlength="40" autocomplete="off" value="${esc(S.lastRoom||'')}">
+    <label class="note" for="rPass">Passphrase (at least 8 characters)</label><input id="rPass" type="password" required minlength="8" autocomplete="off">
+    <div class="note">This phone plays</div>
+    <div class="seg" id="heroPick"><button type="button" data-pick="0" class="on">${esc(S.heroes[0].name)}</button><button type="button" data-pick="1">${esc(S.heroes[1].name)}</button></div>
+    ${n?`<label class="row note" style="gap:8px"><input type="checkbox" id="rCopy" checked style="width:22px;height:22px"> Add my ${n} card${n>1?'s':''} from this phone to the room</label>`:''}
+    <p class="note" id="joinErr" style="color:var(--ember2)"></p>
+    <div class="row"><button class="hot" type="submit" id="joinGo">Join room</button><button type="button" data-act="close">Cancel</button></div>
+  </form>`);
+  let pick=0;
+  $('heroPick').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;pick=+b.dataset.pick;[...$('heroPick').children].forEach(x=>x.classList.toggle('on',x===b))};
+  $('joinF').onsubmit=async e=>{
+    e.preventDefault();const name=$('rName').value.trim(),pass=$('rPass').value;
+    if(!name||pass.length<8){$('joinErr').textContent='Pick a room name and a passphrase of 8+ characters.';return}
+    $('joinGo').disabled=true;$('joinGo').textContent='Joining…';
+    try{const r=await join(name,pass,pick,!!$('rCopy')?.checked);S.lastRoom=name;save();close();render();
+      banner(r.created?`New room "${name}" created. Your partner joins with the same name and passphrase.`:`Joined "${name}" as ${S.heroes[pick].name}.`,true);
+      if(r.taken)setTimeout(()=>banner(`Heads up: another phone was playing ${S.heroes[pick].name}. This phone has it now.`),2800);
+    }catch(err){$('joinErr').textContent='Could not join: '+(err?.message||'check your connection');$('joinGo').disabled=false;$('joinGo').textContent='Join room'}
+  };
+}
 
-function shieldSVG(fill,frac){
+/* ---------- ui ---------- */
+function log(m){S.log.unshift(m);S.log=S.log.slice(0,30);save()}
+function banner(m,cool){let t=$('toasts');if(!t){t=document.createElement('div');t.id='toasts';t.className='toasts';document.body.appendChild(t)}const b=document.createElement('div');b.className='banner'+(cool?' cool':'');b.textContent=m;t.appendChild(b);setTimeout(()=>b.remove(),3000)}
+function shieldSVG(fill,frac,id){
   const h=Math.round(100-frac*100);
   return `<svg viewBox="0 0 100 115" aria-hidden="true"><path d="M50 4 L92 18 Q92 78 50 111 Q8 78 8 18 Z" fill="#1a0509" stroke="${fill?'#ff8a6a':'#5e2a33'}" stroke-width="4"/>
-  ${fill?`<clipPath id="k"><rect x="0" y="${h}" width="100" height="115"/></clipPath><g clip-path="url(#k)"><path d="M50 4 L92 18 Q92 78 50 111 Q8 78 8 18 Z" fill="#ff5a36"/><path d="M50 4 L92 18 Q92 78 50 111 Z" fill="#d93d1d"/><path d="M50 12 L20 22" stroke="#ffd2c4" stroke-width="4" stroke-linecap="round"/></g>`:''}
+  ${fill?`<clipPath id="${id}"><rect x="0" y="${h}" width="100" height="115"/></clipPath><g clip-path="url(#${id})"><path d="M50 4 L92 18 Q92 78 50 111 Q8 78 8 18 Z" fill="#ff5a36"/><path d="M50 4 L92 18 Q92 78 50 111 Z" fill="#d93d1d"/><path d="M50 12 L20 22" stroke="#ffd2c4" stroke-width="4" stroke-linecap="round"/></g>`:''}
   </svg>`;
 }
 function renderSheets(){
-  $('sheets').innerHTML=S.heroes.map((h,i)=>{
+  const me=ME();
+  const order=online()?[me,1-me]:[0,1];
+  $('sheets').classList.toggle('duo',online());
+  $('sheets').innerHTML=order.map(i=>{
+    const h=S.heroes[i];
     const L=layers(h.hp);const part=h.hp<=0?0:(h.hp-(L-1)*6)/6;
-    const sh=[0,1,2,3,4].map(k=>`<div class="shield" data-h="${i}" data-k="${k}">${shieldSVG(k<L,k===L-1?part:1).replace(/id="k"/g,`id="k${i}${k}"`).replace(/url\(#k\)/g,`url(#k${i}${k})`)}</div>`).join('');
+    const sh=[0,1,2,3,4].map(k=>`<div class="shield" data-h="${i}" data-k="${k}">${shieldSVG(k<L,k===L-1?part:1,'k'+i+k)}</div>`).join('');
     const gems=Array.from({length:h.max},(_,k)=>`<i class="gem${k<h.mana?' on':''}"></i>`).join('');
-    const ab=ABIL[i].map((a,k)=>`<button data-act="abil" data-h="${i}" data-k="${k}" ${h.mana<a.c||h.hp<=0?'disabled':''}>${esc(a.n)}<span>${a.c} mana · ${esc(a.d)}</span></button>`).join('');
     const other=S.heroes[1-i];
+    const down=`<div class="downbar"><b>${esc(h.name)} is down.</b> ${esc(other.name)} draws a forfeit.
+        <div class="row" style="margin-top:8px"><button class="hot" data-act="forfeit" data-h="${i}">Draw forfeit</button><button data-act="kiss" data-h="${i}" ${h.kiss||other.hp<=0?'disabled':''}>Kiss of Life</button></div></div>`;
+    if(online()&&i!==me){
+      return `<article class="sheet mini${h.hp<=0?' down':''}" id="sheet${i}">
+        <div class="head"><div class="name">${esc(h.name)} <span class="note">your partner</span></div><div class="hp">${h.hp}<small> / 30</small></div></div>
+        <div class="layers">${sh}</div><div class="gems" style="margin-top:8px">${gems}</div>${down}</article>`;
+    }
+    const ab=ABIL[i].map((a,k)=>`<button data-act="abil" data-h="${i}" data-k="${k}" ${h.mana<a.c||h.hp<=0?'disabled':''}>${esc(a.n)}<span>${a.c} mana · ${esc(a.d)}</span></button>`).join('');
     return `<article class="sheet${h.hp<=0?' down':''}" id="sheet${i}">
-      <div class="head"><input class="name" data-h="${i}" value="${esc(h.name)}" aria-label="Hero name" maxlength="24"><div class="hp">${Math.max(0,h.hp)}<small> / 30 HP</small></div></div>
+      <div class="head"><input class="name" data-h="${i}" value="${esc(h.name)}" aria-label="Hero name" maxlength="24"><div class="hp">${h.hp}<small> / 30 HP</small></div></div>
       <div class="lab">Layers: ${L} of 5 on</div>
       <div class="layers">${sh}</div>
       <div class="lab">Mana: ${h.mana} of ${h.max}</div>
       <div class="gems">${gems}</div>
       <div class="lab">Hit or heal</div>
-      <div class="row"><input type="number" id="amt${i}" min="1" max="60" value="6" aria-label="Amount"><button class="hot" data-act="hit" data-h="${i}">Take hit</button><button data-act="heal" data-h="${i}">Heal</button></div>
+      <div class="row"><input type="number" id="amt${i}" min="1" max="60" value="6" inputmode="numeric" aria-label="Amount"><button class="hot" data-act="hit" data-h="${i}">Take hit</button><button data-act="heal" data-h="${i}">Heal</button></div>
       <div class="lab">Abilities</div>
       <div class="abil">${ab}</div>
       <div class="row" style="margin-top:10px"><button class="cool" data-act="recharge" data-h="${i}" ${h.hp<=0?'disabled':''}>Recharge</button></div>
       <div class="limits">2-flame: ${h.u2?'used this scene':'ready'} · 3-flame: ${h.u3?'used':'ready'} · Kiss of Life: ${h.kiss?'used this scene':'ready'}</div>
-      <div class="downbar"><b>${esc(h.name)} is down.</b> ${esc(other.name)} draws a forfeit.
-        <div class="row" style="margin-top:8px"><button class="hot" data-act="forfeit" data-h="${i}">Draw forfeit</button><button data-act="kiss" data-h="${i}" ${h.kiss||other.hp<=0?'disabled':''}>Kiss of Life</button></div></div>
+      ${down}
     </article>`}).join('');
 }
 function renderDeck(){
-  $('tiers').innerHTML=[1,2,3].map(f=>{const all=S.deck.filter(c=>c.f===f);const left=all.filter(c=>!c.used).length;return `<div class="tier"><b>${all.length}</b><span class="flames">${fl(f)}</span><div class="note">${left} unplayed</div></div>`}).join('');
-  $('list').innerHTML=S.deck.length?S.deck.map((c,i)=>`<div class="item"><span><span class="flames">${fl(c.f)}</span> ${esc(c.t)}${c.sample?' <span class="note">(sample)</span>':''}</span><button data-act="del" data-i="${i}">Remove</button></div>`).join(''):'<p class="note">No cards yet.</p>';
+  const D=deck();
+  $('tiers').innerHTML=[1,2,3].map(f=>{const all=D.filter(c=>c.f===f);const left=all.filter(c=>!c.used).length;return `<div class="tier"><b>${all.length}</b><span class="flames">${fl(f)}</span><div class="note">${left} unplayed</div></div>`}).join('');
+  const mine=online()?D.filter(c=>c.by===R.uid):D;
+  const theirs=D.length-mine.length;
+  $('deckNote').textContent=online()?`Shared deck in room "${R.name}". You see only the cards you wrote${theirs?`; your partner has ${theirs} secret card${theirs>1?'s':''} in the pool`:''}.`:'Cards stay face down. Each of you adds yours in secret; the list stays hidden unless you open it.';
+  $('list').innerHTML=mine.length?mine.map(c=>`<div class="item"><span><span class="flames">${fl(c.f)}</span> ${esc(c.t)}${c.sample?' <span class="note">(sample)</span>':''}</span><button data-act="del" data-i="${D.indexOf(c)}">Remove</button></div>`).join(''):'<p class="note">No cards of yours yet.</p>';
   $('log').innerHTML=S.log.map(m=>`<div>${esc(m)}</div>`).join('');
 }
-function render(){ $('sceneName').textContent=`Scene ${S.scene+1}: ${SCENES[S.scene]}`; renderSheets(); renderDeck(); save(); }
+function render(){
+  $('sceneName').textContent=`Scene ${S.scene+1}: ${SCENES[S.scene]}`;
+  $('onlineBtn').textContent=online()?`Room: ${R.name}`:'Play online';
+  $('onlineBtn').classList.toggle('cool',online());
+  renderSheets();renderDeck();save();
+}
 
 function setHP(i,nhp,why){
   const h=S.heroes[i];const o=layers(h.hp);nhp=Math.max(0,Math.min(30,nhp));const n=layers(nhp);
   if(n<o){for(let k=n;k<o;k++){const el=document.querySelector(`.shield[data-h="${i}"][data-k="${k}"]`);el&&el.classList.add('fly')}
-    setTimeout(()=>{h.hp=nhp;render();if(nhp<=0)banner(`${h.name} is down! ${S.heroes[1-i].name} draws a forfeit.`);else banner(`${h.name}: take off ${o-n>1?(o-n)+' items':'one item'}.`)},650);
-  }else{h.hp=nhp;render();if(n>o){for(let k=o;k<n;k++){const el=document.querySelector(`.shield[data-h="${i}"][data-k="${k}"]`);el&&el.classList.add('pop')}banner(`${h.name}: put ${n-o>1?(n-o)+' items':'one item'} back on. The healer picks.`,true)}}
+    setTimeout(()=>{h.hp=nhp;render();pushHero(i);if(nhp<=0)banner(`${h.name} is down! ${S.heroes[1-i].name} draws a forfeit.`);else banner(`${h.name}: take off ${o-n>1?(o-n)+' items':'one item'}.`)},650);
+  }else{h.hp=nhp;render();pushHero(i);if(n>o){for(let k=o;k<n;k++){const el=document.querySelector(`.shield[data-h="${i}"][data-k="${k}"]`);el&&el.classList.add('pop')}banner(`${h.name}: put ${n-o>1?(n-o)+' items':'one item'} back on. The healer picks.`,true)}}
   log(`${h.name} ${why} → ${nhp} HP`);
 }
 const D20=`<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a5326"/><stop offset="1" stop-color="#2b1708"/></linearGradient></defs>
@@ -255,7 +394,7 @@ const D20=`<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient i
 const fmt=(n,s,m)=>`${n}d${s}${m?(m>0?'+':'')+m:''}`;
 function bigRoll({n=1,s=20,m=0,label='Roll',dc=null,adv=0}){
   return new Promise(res=>{
-    const a=[],b=[];for(let i=0;i<n;i++)a.push(roll(1,s));
+    const a=[];for(let i=0;i<n;i++)a.push(roll(1,s));
     let dice=a.reduce((x,y)=>x+y,0),alt=null;
     if(n===1&&s===20&&adv){alt=roll(1,20);const keep=adv>0?Math.max(a[0],alt):Math.min(a[0],alt);const drop=keep===a[0]?alt:a[0];dice=keep;alt=drop}
     const total=dice+m;
@@ -279,7 +418,7 @@ function bigRoll({n=1,s=20,m=0,label='Roll',dc=null,adv=0}){
 }
 function askRoll(label,n,s,m){
   return new Promise(res=>{
-    modal(`<h2>${esc(label)}</h2><p class="note">Roll ${esc(fmt(n,s,m))} on your own dice and enter the total.</p><form id="askF" class="row"><input id="askV" type="number" min="0" max="200" required style="width:110px" aria-label="Total"><button class="hot" type="submit">Use it</button><button type="button" data-act="close">Cancel</button></form>`);
+    modal(`<h2>${esc(label)}</h2><p class="note">Roll ${esc(fmt(n,s,m))} on your own dice and enter the total.</p><form id="askF" class="row"><input id="askV" type="number" inputmode="numeric" min="0" max="200" required style="width:110px" aria-label="Total"><button class="hot" type="submit">Use it</button><button type="button" data-act="close">Cancel</button></form>`);
     $('askV').focus();
     $('askF').onsubmit=e=>{e.preventDefault();const v=+$('askV').value||0;close();res(v)};
   });
@@ -290,11 +429,14 @@ function modal(html){$('layer').innerHTML=`<div class="veil"><div class="modal" 
 const close=()=>{$('layer').innerHTML=''};
 
 function draw(f,max){
-  let pool=S.deck.filter(c=>(max?c.f<=f:c.f===f));
+  const D=deck();
+  let pool=D.filter(c=>(max?c.f<=f:c.f===f));
   if(!pool.length)return null;
-  let fresh=pool.filter(c=>!c.used);
-  if(!fresh.length){pool.forEach(c=>c.used=false);fresh=pool}
-  const c=fresh[Math.floor(Math.random()*fresh.length)];c.used=true;save();return c;
+  let fr=pool.filter(c=>!c.used);
+  if(!fr.length){pool.forEach(c=>c.used=false);fr=pool;if(R){const u={};pool.forEach(c=>u[c.id+'/used']=false);R.ref.child('deck').update(u).catch(()=>{})}}
+  const c=fr[Math.floor(Math.random()*fr.length)];c.used=true;
+  if(R)R.ref.child('deck/'+c.id+'/used').set(true).catch(()=>{});
+  save();renderDeck();return c;
 }
 function cardHTML(c,title,btns){
   return `<h2>${esc(title)}</h2><div class="card" id="flip"><div class="in"><div class="face back"><b>${fl(c.f)}</b></div><div class="face front">${esc(c.t)}</div></div></div><div class="row">${btns}</div>`;
@@ -318,10 +460,11 @@ function drawRecharge(i,f){
   setTimeout(()=>$('flip')?.classList.add('flip'),250);
 }
 function finish(r){
+  if(!pending)return;
   const {i,f}=pending;const h=S.heroes[i];pending=null;close();
   if(f===2)h.u2=true;if(f===3)h.u3=true;
   if(r==='mana'||r==='all'){h.mana=r==='all'?h.max:Math.min(h.max,h.mana+f*2);banner(`${h.name}'s mana surges back.`,true)}
-  if(r==='layer'||r==='all'){const L=layers(h.hp);setHP(i,Math.min(30,(L+(r==='all'?2:f))*6),`recharged ${f}✦`)}else{log(`${h.name} recharged ${f}✦ (mana)`);render()}
+  if(r==='layer'||r==='all'){const L=layers(h.hp);setHP(i,Math.min(30,(L+(r==='all'?2:f))*6),`recharged ${f}✦`)}else{log(`${h.name} recharged ${f}✦ (mana)`);render();pushHero(i)}
 }
 function forfeit(i){
   const max=S.scene<2?1:S.scene<4?2:3;const c=draw(max,true);const h=S.heroes[i];
@@ -333,7 +476,7 @@ function forfeit(i){
 function useAbil(i,k){
   const a=ABIL[i][k],h=S.heroes[i];if(h.mana<a.c)return;
   if(a.heal&&!a.self){modal(`<h2>${esc(a.n)}</h2><p class="note">Who gets healed?</p><div class="row">${S.heroes.map((t,j)=>`<button class="cool" data-act="healT" data-h="${i}" data-k="${k}" data-t="${j}" ${t.hp<=0?'disabled':''}>${esc(t.name)}</button>`).join('')}<button data-act="close">Cancel</button></div>`);return}
-  h.mana-=a.c;log(`${h.name} used ${a.n}`);render();
+  h.mana-=a.c;log(`${h.name} used ${a.n}`);render();pushHero(i);
   if(a.heal){const [n,s,m]=a.heal;getRoll(`${a.n}: healing`,n,s,m).then(v=>setHP(i,h.hp+v,`${a.n} +${v}`))}
   else if(a.r){if(S.mode==='own')banner(`${h.name}: ${a.n}! Roll ${fmt(...a.r)} for damage.`,true);else bigRoll({n:a.r[0],s:a.r[1],m:a.r[2],label:`${a.n}: damage`})}
   else banner(`${h.name}: ${a.n}!`,true);
@@ -344,16 +487,18 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act,i=+b.dataset.h;
   if(a==='hit'||a==='heal'){const v=Math.max(0,+$('amt'+i).value||0);if(!v)return;if(S.heroes[i].hp<=0&&a==='heal')return;setHP(i,S.heroes[i].hp+(a==='hit'?-v:v),a==='hit'?`took ${v}`:`healed ${v}`)}
   else if(a==='abil')useAbil(i,+b.dataset.k);
-  else if(a==='healT'){const k=+b.dataset.k,t=+b.dataset.t,h=S.heroes[i],ab=ABIL[i][k];close();h.mana-=ab.c;render();const [n,s,m]=ab.heal;getRoll(`${ab.n} on ${S.heroes[t].name}`,n,s,m).then(v=>setHP(t,S.heroes[t].hp+v,`${ab.n} +${v}`))}
+  else if(a==='healT'){const k=+b.dataset.k,t=+b.dataset.t,h=S.heroes[i],ab=ABIL[i][k];close();h.mana-=ab.c;render();pushHero(i);const [n,s,m]=ab.heal;getRoll(`${ab.n} on ${S.heroes[t].name}`,n,s,m).then(v=>setHP(t,S.heroes[t].hp+v,`${ab.n} +${v}`))}
   else if(a==='recharge')recharge(i);
   else if(a==='rt')drawRecharge(i,+b.dataset.f);
   else if(a==='done')finish(b.dataset.r);
   else if(a==='forfeit')forfeit(i);
   else if(a==='kiss'){const h=S.heroes[i];h.kiss=true;const reviver=S.heroes[1-i];const v=(1-i)===1?12:6;setHP(i,v,`revived by ${reviver.name}'s Kiss of Life`);banner(`${reviver.name}'s Kiss of Life! ${h.name} is back with ${v/6} layer${v>6?'s':''}.`,true)}
-  else if(a==='del'){S.deck.splice(+b.dataset.i,1);render()}
+  else if(a==='del'){const D=deck(),c=D[+b.dataset.i];if(!c)return;if(R){R.ref.child('deck/'+c.id).remove().catch(()=>{})}else{S.deck.splice(+b.dataset.i,1);render()}}
+  else if(a==='leave'){close();leave();banner('Left the room. Back to a one-phone game.',true)}
+  else if(a==='swap'){const me=1-S.room.me;S.room.me=me;save();R.ref.child('heroes/'+me+'/owner').set(R.uid).catch(()=>{});close();render();banner(`This phone now plays ${S.heroes[me].name}.`,true)}
   else if(a==='close')close();
 });
-document.addEventListener('change',e=>{if(e.target.classList.contains('name')){S.heroes[+e.target.dataset.h].name=e.target.value.trim()||'Hero';render()}});
+document.addEventListener('change',e=>{if(e.target.classList.contains('name')){const i=+e.target.dataset.h;S.heroes[i].name=e.target.value.trim()||'Hero';render();pushHero(i)}});
 $('dice').innerHTML=[4,6,8,10,12,20].map(s=>`<button data-die="${s}">d${s}</button>`).join('');
 let ADV=0;
 $('adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;ADV=+b.dataset.adv;[...$('adv').children].forEach(x=>x.classList.toggle('on',x===b))});
@@ -362,16 +507,23 @@ function applyMode(){const own=S.mode==='own';$('modeBtn').textContent=own?'Dice
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Dice button at the top.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save()});
 $('modeBtn').onclick=pickMode;
-$('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('cardText').value.trim();if(!t)return;S.deck.push({t,f:+$('cardTier').value,used:false});$('cardText').value='';render();banner('Card added, face down.',true)});
-$('showList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('showList').textContent=l.hidden?'Show cards':'Hide cards'};
-$('prevScene').onclick=()=>{if(S.scene>0){S.scene--;render()}};
-$('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=false;h.kiss=false});log(`Scene ${S.scene+1} begins`);render();banner(`Scene ${S.scene+1}: ${SCENES[S.scene]}`,true)}};
-$('pauseBtn').onclick=()=>$('pause').classList.add('on');
-$('resume').onclick=()=>$('pause').classList.remove('on');
-$('resetGame').onclick=()=>modal(`<h2>Start a new game?</h2><p class="note">Heroes, scene and played cards reset. Your written cards stay.</p><div class="row"><button class="hot" id="confirmReset">Reset</button><button data-act="close">Cancel</button></div>`);
-document.addEventListener('click',e=>{if(e.target.id==='confirmReset'){const deck=S.deck.map(c=>({...c,used:false}));S=fresh();S.deck=deck;close();render();applyMode();pickMode()}});
+$('onlineBtn').onclick=onlineModal;
+$('addForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('cardText').value.trim();if(!t)return;const f=+$('cardTier').value;$('cardText').value='';
+  if(R){try{await R.ref.child('deck').push({f,...await enc(R.key,t),by:R.uid,used:false});banner('Card added to the shared deck, face down.',true)}catch(err){banner('Could not add the card. Check your connection.')}}
+  else{S.deck.push({t,f,used:false});render();banner('Card added, face down.',true)}});
+$('showList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('showList').textContent=l.hidden?'Show my cards':'Hide my cards'};
+$('prevScene').onclick=()=>{if(S.scene>0){S.scene--;render();pushScene()}};
+$('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=false;h.kiss=false});log(`Scene ${S.scene+1} begins`);render();pushScene();pushHero(0,1);banner(`Scene ${S.scene+1}: ${SCENES[S.scene]}`,true)}};
+$('pauseBtn').onclick=()=>{$('pause').classList.add('on');if(R)R.ref.child('pause').set(Date.now()).catch(()=>{})};
+$('resume').onclick=()=>{$('pause').classList.remove('on');if(R)R.ref.child('pause').set(0).catch(()=>{})};
+$('resetGame').onclick=()=>modal(`<h2>Start a new game?</h2><p class="note">Heroes, scene and played cards reset${online()?' on both phones':''}. Written cards stay.</p><div class="row"><button class="hot" id="confirmReset">Reset</button><button data-act="close">Cancel</button></div>`);
+document.addEventListener('click',e=>{if(e.target.id!=='confirmReset')return;
+  if(R){const h=freshHeroes();h.forEach((x,i)=>x.name=S.heroes[i].name);S.heroes=h;S.scene=0;RD.forEach(c=>c.used=false);const u={};RD.forEach(c=>u[c.id+'/used']=false);if(RD.length)R.ref.child('deck').update(u).catch(()=>{});pushHero(0,1);pushScene()}
+  else{const d=S.deck.map(c=>({...c,used:false}));const keep={mode:S.mode,lastRoom:S.lastRoom};S=fresh();S.deck=d;Object.assign(S,keep)}
+  close();render();applyMode();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
 render();applyMode();if(!S.mode)pickMode();
+if(S.room){join(S.room.name,S.room.pass,S.room.me,false).then(()=>render()).catch(()=>{banner("Couldn't reach your room. Playing on this phone for now.")})}
 }
 </script>
 <script>
