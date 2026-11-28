@@ -133,6 +133,7 @@ h2{font-size:22px;margin:0 0 12px}
 .choice{display:grid;gap:10px;margin-top:12px}
 .choice button{text-align:left;padding:14px}
 .choice button span{display:block;font-weight:400;font-size:14px;color:var(--dim)}
+.choice button.hot span{color:inherit;opacity:.85}
 .sheets.duo{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
 .sheet.mini .layers{gap:5px}
 .sheet.mini .name{font-size:20px}
@@ -398,6 +399,7 @@ function onlineModal(prefill){
   $('createGo').onclick=async()=>{const c=genCode();const r=await go(c,c,$('createGo'),'Creating…');if(r){render();onlineModal();banner('Room created. Tap Send invite.',true)}};
   $('codeF').onsubmit=async e=>{e.preventDefault();const c=normCode($('rCode').value);if(!c){$('joinErr').textContent='Invite codes are 12 letters and numbers, like K7QM-2XPA-9RTD.';return}
     const r=await go(c,c,$('codeGo'),'Joining…');if(!r)return;close();render();
+    if(!S.setupDone&&!r.created){setupGuide('cards');return}
     banner(r.created?'That code started an empty room. Double-check it with your partner.':`Joined as ${S.heroes[pick].name}.`,!r.created)};
   $('joinF').onsubmit=async e=>{e.preventDefault();const name=$('rName').value.trim(),pass=$('rPass').value;
     if(!name||pass.trim().length<8){$('joinErr').textContent='Pick a room name and a passphrase of 8+ characters.';return}
@@ -1036,7 +1038,7 @@ function afterRecharge(i){
 function renderStory(){
   const el=$('story');if(!el)return;
   document.body.classList.toggle('gm',!!ADV);
-  if(!ADV){el.innerHTML=`<div class="story"><div class="sthead"><h2>Game master</h2></div><p>Let the app run the adventure: it narrates, runs the monsters, calls for saves and keeps the turn order, so you both get to play.</p><div class="row"><button class="hot" data-gm="start">Start the adventure</button></div><p class="note">Or leave it off and run each scene yourselves from the doc.</p></div>`;return}
+  if(!ADV){el.innerHTML=`<div class="story"><div class="sthead"><h2>Game master</h2></div><p>Let the app run the adventure: it narrates, runs the monsters, calls for saves and keeps the turn order, so you both get to play.</p><div class="row"><button class="hot" data-gm="start">Start the adventure</button></div><p class="note">Rather run it yourselves? Leave it off and use the ‹ › arrows to move between scenes.</p></div>`;return}
   const A=ADV,st=stepOf(A),sc=STORY[Math.min(A.sc,STORY.length-1)];
   const me=ME();
   let body='',acts='';
@@ -1395,9 +1397,10 @@ $('adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(
 $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if(!b)return;const s=+b.dataset.die,m=+$('mod').value||0,dc=+$('dc').value||null;bigRoll({n:1,s,m,dc,adv:s===20?DADV:0,label:dc?'Ability check':`d${s} roll`})});
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.20.2';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;const first=!S.mode;S.mode=b.dataset.mode;close();applyMode();save();if(first&&!S.setupDone&&!online())setupGuide();else resumeSoon()});
+const APPV='1.21.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
+  <button data-mx="setup">Setup guide<span>Names, one phone or two, write your cards</span></button>
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
   <button data-mx="dice">Dice: ${S.mode==='own'?'we roll our own':'the app rolls'}<span>Switch how rolls work</span></button>
@@ -1467,17 +1470,21 @@ function welcome(then){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mx]');if(!b)return;const m=b.dataset.mx;
   if(m==='how'){if(!S.ok18){howTo();$('layer').querySelector('[data-act=close]').onclick=e2=>{e2.stopPropagation();welcome(startFlow)}}else howTo()}
   else if(m==='vid'){playVideo()}
+  else if(m==='setup'){setupGuide(online()?'cards':'start')}
   else if(m==='drinks'){S.drinks=!drinksOn();save();render();if(S.drinks)modal(`<h2>Drinking option on</h2><p>Either of you can take a shot for +3 HP or +1 mana. It's weaker than a Recharge card but only costs your bonus action in a fight.</p><p class="note">Capped at one per scene and ${DRINK_CAP} per game for each player. Swap in anything you like, water counts. Each phone sets this for its own player.</p><div class="row"><button class="hot" data-act="close">Got it</button></div>`);else menu()}
   else if(m==='voice'){voicePicker()}
   else if(m==='ai'){S.ai=S.ai===false;save();menu();renderStory()}else if(m==='dice')pickMode();else if(m==='table'){modal(`<h2>Table view</h2><p class="note">Turns this screen into the shared map. Enter the room's invite code.</p><form id="tvF" class="row"><input id="tvC" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="flex:1 1 180px"><button class="hot" type="submit">Open map</button></form><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);$('tvF').onsubmit=e2=>{e2.preventDefault();const c=normCode($('tvC').value);if(!c){banner('Codes look like K7QM-2XPA-9RTD.');return}location.hash='#table='+c}}else if(m==='fb')feedback();else if(m==='share'){close();shareApp()}});
 $('menuBtn').onclick=menu;
 $('onlineBtn').onclick=()=>onlineModal();
 addEventListener('hashchange',checkInvite);
-$('addForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('cardText').value.trim();if(!t)return;const f=+$('cardTier').value;$('cardText').value='';
-  const who=online()?ME():+$('cardBy').value;S.lastBy=who;
+async function addCard(t,f,who,quiet){
+  S.lastBy=who;
   const msg=f===1?'1-flame card added to the shared pile.':`${f}-flame card added. Only ${S.heroes[1-who].name} can draw it.`;
-  if(R){try{await R.ref.child('deck').push({f,...await enc(R.key,t),by:R.uid,used:false,w:who});banner(msg,true)}catch(err){banner('Could not add the card. Check your connection.')}}
-  else{S.deck.push({t,f,used:false,w:who});render();banner(msg,true)}});
+  if(R){try{await R.ref.child('deck').push({f,...await enc(R.key,t),by:R.uid,used:false,w:who});if(!quiet)banner(msg,true);return true}catch(err){banner('Could not add the card. Check your connection.');return false}}
+  S.deck.push({t,f,used:false,w:who});save();render();if(!quiet)banner(msg,true);return true;
+}
+$('addForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('cardText').value.trim();if(!t)return;const f=+$('cardTier').value;$('cardText').value='';
+  await addCard(t,f,online()?ME():+$('cardBy').value)});
 $('showList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('showList').textContent=l.hidden?'Show my cards':'Hide my cards'};
 $('prevScene').onclick=()=>{if(S.scene>0){S.scene--;render();pushScene()}};
 $('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=false;h.kiss=false;h.dr=0});log(`Scene ${S.scene+1} begins`);render();pushScene();pushHero(0,1);banner(`Scene ${S.scene+1}: ${SCENES[S.scene]}`,true)}};
@@ -1513,6 +1520,87 @@ function maybeResume(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rs]');if(!b)return;const r=b.dataset.rs;close();
   if(r==='gm'){resetGame(true);banner('New adventure: Scene 1, full layers and mana.',true)}
   else if(r==='free'){resetGame(false);banner('New game: full layers and mana.',true)}});
+
+/* ---------- first-run setup guide ---------- */
+const CARD_GOAL={2:6,3:4};
+function setupDots(n){return `<p class="note" style="margin:0 0 6px">Setup · step ${n} of 4</p>`}
+function finishSetup(){S.setupDone=1;save()}
+function setupGuide(step='start'){
+  if(step==='start'){
+    modal(`${setupDots(1)}<h2>How are you playing?</h2><p class="note">You can change this later from Play online.</p>
+    <div class="choice">
+      <button class="hot" data-su="two">Two phones<span>Recommended. Each of you runs your own hero, and the cards you write stay private.</span></button>
+      <button class="cool" data-su="join">My partner sent me a code<span>Join their game</span></button>
+      <button data-su="one">One phone<span>Pass it back and forth</span></button>
+    </div><div class="row" style="margin-top:10px"><button data-su="skip">Skip setup</button></div>`);
+  }else if(step==='one'){
+    modal(`${setupDots(2)}<h2>Name your heroes</h2><p class="note">Use your own names or make some up.</p>
+    <div style="display:grid;gap:8px"><label class="note" for="suN0">Fighter (tough, hits hard)</label><input id="suN0" maxlength="24" value="${esc(S.heroes[0].name)}">
+    <label class="note" for="suN1">Cleric (heals, casts spells)</label><input id="suN1" maxlength="24" value="${esc(S.heroes[1].name)}"></div>
+    <div class="row" style="margin-top:12px"><button class="hot" id="suNext">Next</button><button data-su="start">Back</button></div>`);
+    $('suNext').onclick=()=>{[0,1].forEach(i=>{const v=$('suN'+i).value.trim();if(v)S.heroes[i].name=v});save();render();setupGuide('cards')};
+  }else if(step==='two'){
+    let pick=0;
+    modal(`${setupDots(2)}<h2>Pick your hero</h2><p class="note">Your partner gets the other one on their phone.</p>
+    <div class="seg" id="suPick"><button type="button" data-pick="0" class="on">Fighter</button><button type="button" data-pick="1">Cleric</button></div>
+    <p class="note" id="suDesc" style="margin:6px 0">Tough, hits hard.</p>
+    <label class="note" for="suName">Your name in the game</label><input id="suName" maxlength="24" value="${esc(S.heroes[0].name)}">
+    <p class="note" id="suErr" style="color:var(--ember2)"></p>
+    <div class="row" style="margin-top:8px"><button class="hot" id="suCreate">Create our game</button><button data-su="start">Back</button></div>`);
+    $('suPick').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;pick=+b.dataset.pick;[...$('suPick').children].forEach(x=>x.classList.toggle('on',x===b));$('suName').value=S.heroes[pick].name;$('suDesc').textContent=pick?'Heals, casts spells.':'Tough, hits hard.'};
+    $('suCreate').onclick=async()=>{const btn=$('suCreate');btn.disabled=true;btn.textContent='Creating…';
+      try{const c=genCode();const n=$('suName').value.trim();if(n)S.heroes[pick].name=n;await join(c,c,pick,false);S.lastRoom=c;pushHero(pick);save();render();setupGuide('invite')}
+      catch(err){$('suErr').textContent='Could not create the game: '+(err?.message||'check your connection');btn.disabled=false;btn.textContent='Create our game'}};
+  }else if(step==='invite'){
+    modal(`${setupDots(2)}<h2>Invite your partner</h2><p class="note">Send this to your partner. They open the link (or tap Play online and type the code) and get the other hero.</p>
+    <div class="tier" style="margin:10px 0"><div class="note">Invite code</div><b style="font-size:clamp(22px,7vw,30px);letter-spacing:.04em">${esc(S.room.name)}</b></div>
+    <div class="row"><button class="hot" data-act="invite">Send invite</button><button class="cool" id="suNext">Next: write cards</button></div>`);
+    $('suNext').onclick=()=>setupGuide('cards');
+  }else if(step==='cards'){
+    const one=!online();let who=one?(S.lastBy??0):ME();
+    const draw=()=>{
+      const mine=f=>deck().filter(c=>!c.used&&c.f===f&&writer(c)===who&&!c.sample).length;
+      const p=S.heroes[1-who].name;
+      return `${setupDots(3)}<h2>Write your cards</h2>
+      <p class="note">Cards are how you heal. Talk first about what's on and off the table, then write things you'd like to do with ${esc(p)}.</p>
+      <ul class="note" style="margin:6px 0 10px;padding-left:18px"><li><b>1 flame:</b> playful and light. Shared, either of you can draw it. A few starters are already in.</li><li><b>2 flames:</b> turn up the heat. Only ${esc(p)} draws these.</li><li><b>3 flames:</b> your boldest. Only ${esc(p)} draws these.</li></ul>
+      ${one?`<div class="seg" id="suWho" style="margin-bottom:8px">${[0,1].map(i=>`<button type="button" data-who="${i}" class="${i===who?'on':''}">${esc(S.heroes[i].name)} writing</button>`).join('')}</div><p class="note" style="margin:0 0 8px">One phone: take turns and don't peek. Cards stay hidden until drawn.</p>`:''}
+      <div class="tiers" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px">${[2,3].map(f=>`<div class="tier"><b>${Math.min(mine(f),CARD_GOAL[f])}/${CARD_GOAL[f]}</b><div class="note">${'✦'.repeat(f)} by ${esc(S.heroes[who].name)}</div></div>`).join('')}</div>
+      <form id="suCard" style="display:grid;gap:8px"><input id="suText" placeholder="Write a card…" maxlength="200" aria-label="Card text" autocomplete="off">
+      <div class="seg" id="suTier"><button type="button" data-f="1">1 flame</button><button type="button" data-f="2" class="on">2 flames</button><button type="button" data-f="3">3 flames</button></div>
+      <button class="hot" type="submit">Add card</button></form>
+      <p class="note" style="margin-top:8px">Aim for about ${CARD_GOAL[2]} two-flame and ${CARD_GOAL[3]} three-flame cards each. You can add more any time in The deck.</p>
+      <div class="row"><button class="cool" id="suDone">${one?'Next':'I\'m done writing'}</button><button id="suLater">Write them later</button></div>`;
+    };
+    let tier=2;
+    const paint=()=>{modal(draw());
+      [...$('suTier').children].forEach(x=>x.classList.toggle('on',+x.dataset.f===tier));
+      $('suTier').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;tier=+b.dataset.f;[...$('suTier').children].forEach(x=>x.classList.toggle('on',x===b))};
+      if(one)$('suWho').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;who=+b.dataset.who;paint()};
+      $('suCard').onsubmit=async e=>{e.preventDefault();const t=$('suText').value.trim();if(!t){$('suText').focus();return}
+        if(await addCard(t,tier,who,true)){banner(tier===1?'Added to the shared pile.':`Added. Only ${S.heroes[1-who].name} can draw it.`,true);paint();setTimeout(()=>$('suText')?.focus(),30)}};
+      $('suDone').onclick=()=>setupGuide('ready');$('suLater').onclick=()=>setupGuide('ready');
+    };
+    paint();
+  }else if(step==='ready'){
+    finishSetup();
+    modal(`${setupDots(4)}<h2>Ready to play</h2>
+    <ul class="note" style="padding-left:18px;margin:6px 0 12px">
+      <li>Every 6 damage costs a layer of clothing. Five layers each.</li>
+      <li>Low on health or mana? Use a Recharge: draw a card your partner wrote and do it.</li>
+      <li>Tap <b>Pause</b> any time to stop, talk or skip anything.</li>
+      ${online()?'<li>Got a TV? Menu → Table view puts the map on the big screen.</li>':''}
+    </ul>
+    ${online()&&R&&R.n<2?`<p class="note">Waiting for your partner? You can start now; they'll join the same adventure.</p>`:''}
+    <div class="row"><button class="hot" id="suGo">Start the adventure</button><button data-act="close">Not yet</button></div>`);
+    $('suGo').onclick=()=>{close();const b=document.querySelector('[data-gm=start]');if(b)b.click();else banner('Your adventure is already under way.',true)};
+  }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-su]');if(!b)return;const k=b.dataset.su;
+  if(k==='skip'){finishSetup();close();resumeSoon()}
+  else if(k==='join'){S.setupDone=0;close();onlineModal()}
+  else setupGuide(k)});
+
 const resumeSoon=()=>setTimeout(maybeResume,online()?1500:60);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
 if(TABLE){tableMain()}else{
