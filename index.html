@@ -1092,9 +1092,9 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.11.0';
+const APPV='1.11.1';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
-  <button data-mx="vid">Watch how to play<span>2½-minute video walkthrough</span></button>
+  <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
   <button data-mx="dice">Dice: ${S.mode==='own'?'we roll our own':'the app rolls'}<span>Switch how rolls work</span></button>
   <button class="cool" data-mx="fb">Send feedback<span>Tell Nate what worked and what broke</span></button>
@@ -1143,13 +1143,13 @@ async function shareApp(){
 }
 function playVideo(then){
   modal(`<h2>How to play</h2><video id="howVid" src="media/how-to-play.mp4" poster="media/how-to-play.jpg" controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000;aspect-ratio:16/9"></video>
-  <p class="note">2 min 37 sec, with sound.</p><div class="row"><button class="hot" id="vidDone">Done</button></div>`);
+  <p class="note">2 min 11 sec, with sound.</p><div class="row"><button class="hot" id="vidDone">Done</button></div>`);
   const v=$('howVid');v.play?.().catch(()=>{});
   $('vidDone').onclick=()=>{try{v.pause()}catch(e){}close();then&&then()};
 }
 function askVideo(then){
   S.vidAsked=1;save();
-  modal(`<h2>Watch how to play?</h2><p>A 2½-minute video walks you through rooms, cards, the game master and putting the map on your TV.</p><div class="row"><button class="hot" id="vidYes">Watch the video</button><button id="vidNo">Skip for now</button></div><p class="note">You can watch it any time from the Menu.</p>`);
+  modal(`<h2>Watch how to play?</h2><p>A 2-minute video walks you through rooms, cards, the game master and putting the map on your TV.</p><div class="row"><button class="hot" id="vidYes">Watch the video</button><button id="vidNo">Skip for now</button></div><p class="note">You can watch it any time from the Menu.</p>`);
   $('vidYes').onclick=()=>playVideo(then);
   $('vidNo').onclick=()=>{close();then&&then()};
 }

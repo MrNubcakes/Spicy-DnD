@@ -37,6 +37,6 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
 - Drinking option (Menu, per phone, `S.drinks`, off by default): a shot gives +3 HP or +1 mana, one
   per scene (`hero.dr`) and `DRINK_CAP` = 5 per game (`hero.drT`). In a fight it uses the bonus
   action. Keep it weaker than a 1-flame Recharge.
-- How-to-play video: `media/how-to-play.mp4` (2:37, captions + AI voiceover, built from real app
+- How-to-play video: `media/how-to-play.mp4` (2:11 at 1.2x, captions + AI voiceover, built from real app
   footage). Offered once after the 18+ welcome (`S.vidAsked`) and in Menu → Watch how to play.
   The service worker skips `/media/` so the video streams instead of being cached.
