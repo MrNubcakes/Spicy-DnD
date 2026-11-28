@@ -664,8 +664,21 @@ const voiceDefault=()=>TABLE?'premium':(online()&&ME()===1?'off':'premium');
 const voiceMode=()=>VOICE_MODES.includes(S.voice)?S.voice:voiceDefault();
 let VSTOP=false,VQ=[],VBUSY=false,VAUDIO=null,VUNLOCKED=false,PREMIUM_FAIL=0,VSEEN={narr:0,key:''};
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-function unlockAudio(){
+let VRECAP=null;
+function recapLines(A){
+  if(!A)return[];const sc=Math.min(A.sc,4),st=STORY[sc]?.steps[A.st];
+  if(A.done)return['Fáfnir has fallen. The hoard is yours.'];
+  const out=[STORY[sc].read];
+  if(st&&st.t==='rest')out.push('You catch your breath before going deeper. Now is the time to recharge.');else if(st&&st.text)out.push(st.text);
+  if(A.narr?.text)out.push(A.narr.text);
+  const k=A.order?.[A.ti];if(st?.t==='fight'&&k?.[0]==='h'){const h=S_heroes()[+k[1]];if(h)out.push(`${h.name}, it's your move.`)}
+  return out;
+}
+function readRecap(){const A=TABLE?TS.adv:ADV;if(!A)return;stopVoice();VSTOP=false;recapLines(A).forEach(say)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-read]')){unlockAudio();if(voiceMode()==='off'){banner('Narrator voice is off. Turn it on in Menu → Narrator voice.');return}readRecap()}});
+function unlockAudio(e){
   if(VUNLOCKED)return;VUNLOCKED=true;
+  if(VRECAP&&!e?.target?.closest?.('[data-gm],[data-read],[data-vp],[data-vu]')){const r=VRECAP;setTimeout(()=>r.forEach(say),50)}VRECAP=null;
   try{pool().forEach(a=>{a.src=SILENT;a.play().catch(()=>{})})}catch(e){}
   try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
 }
@@ -774,7 +787,7 @@ function voiceWatch(A){
   const sc=Math.min(A.sc,4),st=STORY[sc]?.steps[A.st];
   const key=`${A.sc}.${A.st}.${A.done?1:0}`;
   const tk=A.order?.[A.ti]&&st?.t==='fight'&&!A.cleared&&!A.lost?`${key}.${A.round}.${A.ti}`:'';
-  if(!VSEEN.key){VSEEN.key=key;VSEEN.narr=A.narr?.ln||0;VSEEN.turn=tk;return}
+  if(!VSEEN.key){VSEEN.key=key;VSEEN.narr=A.narr?.ln||0;VSEEN.turn=tk;const r=recapLines(A);if(VUNLOCKED)r.forEach(say);else VRECAP=r;return}
   if(key!==VSEEN.key){
     VSEEN.key=key;
     if(A.done)say('Fáfnir falls. The hoard is yours.');
@@ -1089,7 +1102,7 @@ function renderStory(){
     acts=`<button class="hot" data-gm="next">Move on to Scene ${A.sc+2}</button>`+(A.potions?`<button class="cool" data-gm="potion" data-i="${online()?me:0}">Drink a potion</button>`:'');
   }
   el.innerHTML=`<div class="story">
-    <div class="sthead"><h2>Scene ${Math.min(A.sc,4)+1}: ${esc(sc.name)}</h2><div class="row"><button class="small" data-gm="restart">Restart</button><button class="small" data-gm="stop">Game master off</button></div></div>
+    <div class="sthead"><h2>Scene ${Math.min(A.sc,4)+1}: ${esc(sc.name)}</h2><div class="row"><button class="small" data-read="1" aria-label="Read the scene aloud">🔊 Read</button><button class="small" data-gm="restart">Restart</button><button class="small" data-gm="stop">Game master off</button></div></div>
     ${A.st===0&&!A.done?`<p class="read">${esc(sc.read)}</p>`:''}${body}
     ${A.narr?.text&&S.ai!==false?`<p class="narr">${esc(A.narr.text)}</p>`:''}
     <div class="row gmrow">${acts}</div>
@@ -1383,7 +1396,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.19.1';
+const APPV='1.20.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
