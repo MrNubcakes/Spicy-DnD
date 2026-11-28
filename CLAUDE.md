@@ -22,3 +22,6 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
   Hero actions only show on that hero's phone in a room. Future AI narration should hook into
   `addLog`/`renderStory` text, keeping the rules engine deterministic. Balance was checked with a
   scripted full playthrough (wins without retries when Recharges are used between scenes).
+- Testers: first open shows an 18+ welcome; Menu has How to play, dice mode, Send feedback, Share.
+  Feedback is pushed to `feedback/<id>` (write-only rule; Nate reads it in the Firebase console).
+  Bump `APPV` in index.html together with `VERSION` in sw.js.
