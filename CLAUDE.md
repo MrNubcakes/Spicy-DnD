@@ -34,3 +34,6 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
   claude-haiku-5-5, only accepts the github.io origin). The phone that commits new log lines posts
   them to the worker and stores the reply in `adv/narr`. Narration is decoration only; the engine
   decides outcomes. Menu toggle `S.ai`. Never send card text to the worker.
+- Drinking option (Menu, per phone, `S.drinks`, off by default): a shot gives +3 HP or +1 mana, one
+  per scene (`hero.dr`) and `DRINK_CAP` = 5 per game (`hero.drT`). In a fight it uses the bonus
+  action. Keep it weaker than a 1-flame Recharge.
