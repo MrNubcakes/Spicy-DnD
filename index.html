@@ -137,6 +137,26 @@ h2{font-size:22px;margin:0 0 12px}
 .sheet.mini .name{font-size:20px}
 .sheet.mini .gem{width:16px;height:16px}
 #onlineBtn.off::after{content:" · offline";color:var(--ember2)}
+.story{background:linear-gradient(180deg,#3a1520,#2a0d14);border:1px solid #7a3a2a;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.sthead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.sthead h2{margin:0;color:#f3d9b0}
+.story p{margin:10px 0;max-width:70ch}
+.story .read{font-style:italic;color:#f3e3bf;border-left:3px solid #e9c98a;padding-left:12px}
+.story .turn{font-weight:700;color:#e9c98a}
+button.small{min-height:36px;padding:4px 10px;font-size:13px}
+.foes{display:grid;gap:6px;margin:10px 0}
+.foe{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.foe .bar{height:10px;border-radius:6px;background:#1a0509;overflow:hidden;border:1px solid var(--line)}
+.foe .bar i{display:block;height:100%;background:var(--ember);transition:width .4s}
+.foe b{font-size:14px;white-space:nowrap}
+.foe.now span{color:#f3d9b0;font-weight:700}
+.foe.dead{opacity:.4;text-decoration:line-through}
+.gmrow{margin:6px 0}
+.gmacts{width:100%}
+.glog{margin:10px 0 0;padding-left:18px;font-size:14px;color:var(--dim);max-height:150px;overflow:auto}
+.glog li:first-child{color:var(--ink)}
+.fix{margin-top:8px}.fix summary{min-height:32px;cursor:pointer}
+body.gm #prevScene,body.gm #nextScene{display:none}
 @media(max-width:760px){.sheets,.lower,.sheets.duo{grid-template-columns:minmax(0,1fr)}.top button{min-height:40px;padding:6px 11px;font-size:14px}#sceneName{flex:1 1 100%;order:-1;font-size:15px}}
 @media(max-width:420px){.addcard{grid-template-columns:minmax(0,1fr) auto}.addcard button{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -156,6 +176,7 @@ h2{font-size:22px;margin:0 0 12px}
 </header>
 
 <main class="wrap">
+  <section id="story"></section>
   <section class="sheets" id="sheets"></section>
 
   <section class="lower">
@@ -289,12 +310,14 @@ function listen(){
   d.on('child_changed',snap=>{const c=RD.find(c=>c.id===snap.key);if(c){c.used=!!snap.val()?.used;renderDeck()}},E);
   d.on('child_removed',snap=>{RD=RD.filter(c=>c.id!==snap.key);renderDeck()},E);
   ref.child('pause').on('value',s=>$('pause').classList.toggle('on',!!s.val()),E);
+  ref.child('adv').on('value',s=>{ADV=normA(s.val());render()},E);
   firebase.database().ref('.info/connected').on('value',s=>{if(!R)return;R.conn=!!s.val();$('onlineBtn').classList.toggle('off',!R.conn)});
 }
 function leave(){
-  if(R){R.ref.off();R.ref.child('heroes').off();R.ref.child('scene').off();R.ref.child('deck').off();R.ref.child('pause').off();R.ref.child('presence').off();R.ref.child('presence/'+R.uid).remove().catch(()=>{});$('pause').classList.remove('on');try{firebase.database().ref('.info/connected').off()}catch(e){}}
+  if(R){R.ref.off();R.ref.child('heroes').off();R.ref.child('scene').off();R.ref.child('deck').off();R.ref.child('pause').off();R.ref.child('adv').off();R.ref.child('presence').off();R.ref.child('presence/'+R.uid).remove().catch(()=>{});$('pause').classList.remove('on');try{firebase.database().ref('.info/connected').off()}catch(e){}}
   R=null;RD=[];
   if(S.local){S.heroes=S.local.heroes;S.scene=S.local.scene}
+  ADV=normA(S.adv);
   delete S.room;delete S.local;save();render();
 }
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -383,7 +406,7 @@ function renderSheets(){
     const gems=Array.from({length:h.max},(_,k)=>`<i class="gem${k<h.mana?' on':''}"></i>`).join('');
     const other=S.heroes[1-i];
     const down=`<div class="downbar"><b>${esc(h.name)} is down.</b> ${esc(other.name)} draws a forfeit.
-        <div class="row" style="margin-top:8px"><button class="hot" data-act="forfeit" data-h="${i}">Draw forfeit</button><button data-act="kiss" data-h="${i}" ${h.kiss||other.hp<=0?'disabled':''}>Kiss of Life</button></div></div>`;
+        <div class="row" style="margin-top:8px"><button class="hot" data-act="forfeit" data-h="${i}">Draw forfeit</button>${inFight()?'':`<button data-act="kiss" data-h="${i}" ${h.kiss||other.hp<=0?'disabled':''}>Kiss of Life</button>`}</div></div>`;
     if(online()&&i!==me){
       return `<article class="sheet mini${h.hp<=0?' down':''}" id="sheet${i}">
         <div class="head"><div class="name">${esc(h.name)} <span class="note">your partner</span></div><div class="hp">${h.hp}<small> / 30</small></div></div>
@@ -396,11 +419,11 @@ function renderSheets(){
       <div class="layers">${sh}</div>
       <div class="lab">Mana: ${h.mana} of ${h.max}</div>
       <div class="gems">${gems}</div>
-      <div class="lab">Hit or heal</div>
+      ${ADV?'<details class="fix"><summary class="note">Manual fixes</summary>':''}<div class="lab">Hit or heal</div>
       <div class="row"><input type="number" id="amt${i}" min="1" max="60" value="6" inputmode="numeric" aria-label="Amount"><button class="hot" data-act="hit" data-h="${i}">Take hit</button><button data-act="heal" data-h="${i}">Heal</button></div>
       <div class="lab">Abilities</div>
-      <div class="abil">${ab}</div>
-      <div class="row" style="margin-top:10px"><button class="cool" data-act="recharge" data-h="${i}" ${h.hp<=0?'disabled':''}>Recharge</button></div>
+      <div class="abil">${ab}</div>${ADV?'</details>':''}
+      <div class="row" style="margin-top:10px"><button class="cool" data-act="recharge" data-h="${i}" ${h.hp<=0||inFight()?'disabled':''}>Recharge</button>${inFight()?'<span class="note">In a fight, Recharge from the game master panel on your turn.</span>':''}</div>
       <div class="limits">2-flame: ${h.u2?'used this scene':'ready'} · 3-flame: ${h.u3?'used':'ready'} · Kiss of Life: ${h.kiss?'used this scene':'ready'}</div>
       ${down}
     </article>`}).join('');
@@ -415,16 +438,16 @@ function renderDeck(){
   $('log').innerHTML=S.log.map(m=>`<div>${esc(m)}</div>`).join('');
 }
 function render(){
-  $('sceneName').textContent=`Scene ${S.scene+1}: ${SCENES[S.scene]}`;
+  $('sceneName').textContent=ADV?`Scene ${Math.min(ADV.sc,4)+1}: ${STORY[Math.min(ADV.sc,4)].name}`:`Scene ${S.scene+1}: ${SCENES[S.scene]}`;
   $('onlineBtn').textContent=online()?`Room ${R.code} · ${R.n} phone${R.n>1?'s':''}`:'Play online';
   $('onlineBtn').classList.toggle('cool',online());
-  renderSheets();renderDeck();save();
+  renderSheets();renderDeck();renderStory();save();
 }
 
 function setHP(i,nhp,why){
   const h=S.heroes[i];const o=layers(h.hp);nhp=Math.max(0,Math.min(30,nhp));const n=layers(nhp);
   if(n<o){for(let k=n;k<o;k++){const el=document.querySelector(`.shield[data-h="${i}"][data-k="${k}"]`);el&&el.classList.add('fly')}
-    setTimeout(()=>{h.hp=nhp;render();pushHero(i);if(nhp<=0)banner(`${h.name} is down! ${S.heroes[1-i].name} draws a forfeit.`);else banner(`${h.name}: take off ${o-n>1?(o-n)+' items':'one item'}.`)},650);
+    h.hp=nhp;setTimeout(()=>{render();pushHero(i);if(nhp<=0)banner(`${h.name} is down! ${S.heroes[1-i].name} draws a forfeit.`);else banner(`${h.name}: take off ${o-n>1?(o-n)+' items':'one item'}.`)},650);
   }else{h.hp=nhp;render();pushHero(i);if(n>o){for(let k=o;k<n;k++){const el=document.querySelector(`.shield[data-h="${i}"][data-k="${k}"]`);el&&el.classList.add('pop')}banner(`${h.name}: put ${n-o>1?(n-o)+' items':'one item'} back on. The healer picks.`,true)}}
   log(`${h.name} ${why} → ${nhp} HP`);
 }
@@ -445,7 +468,7 @@ function bigRoll({n=1,s=20,m=0,label='Roll',dc=null,adv=0}){
     let t=0;const iv=setInterval(()=>{$('dnum').textContent=1+Math.floor(Math.random()*(s*n));if(++t>18){clearInterval(iv);land()}},55);
     function land(){
       const d=$('die');$('dnum').textContent=total;
-      const nat=n===1&&s===20?dice:null;
+      const nat=n===1&&s===20?dice:null;LAST.nat=nat;
       if(nat===20)d.classList.add('crit');if(nat===1)d.classList.add('fumble');
       $('rmath').innerHTML=(n===1?`${dice}`:a.join(' + '))+(alt!==null?` <span class="ghost">${alt}</span>`:'')+(m?` ${m>0?'+':'−'} ${Math.abs(m)}`:'')+(m||n>1?` = <b>${total}</b>`:'');
       const v=$('rverd');
@@ -506,6 +529,7 @@ function finish(r){
   if(f===2)h.u2=true;if(f===3)h.u3=true;
   if(r==='mana'||r==='all'){h.mana=r==='all'?h.max:Math.min(h.max,h.mana+f*2);banner(`${h.name}'s mana surges back.`,true)}
   if(r==='layer'||r==='all'){const L=layers(h.hp);setHP(i,Math.min(30,(L+(r==='all'?2:f))*6),`recharged ${f}✦`)}else{log(`${h.name} recharged ${f}✦ (mana)`);render();pushHero(i)}
+  afterRecharge(i);
 }
 function forfeit(i){
   const max=S.scene<2?1:S.scene<4?2:3;const c=draw(max,true);const h=S.heroes[i];
@@ -522,6 +546,339 @@ function useAbil(i,k){
   else if(a.r){if(S.mode==='own')banner(`${h.name}: ${a.n}! Roll ${fmt(...a.r)} for damage.`,true);else bigRoll({n:a.r[0],s:a.r[1],m:a.r[2],label:`${a.n}: damage`})}
   else banner(`${h.name}: ${a.n}!`,true);
 }
+
+/* ---------- automated game master ---------- */
+const HS=[{cls:'Fighter',ac:16,sv:{DEX:1,WIS:1,CON:4,STR:5},look:3,atk:{n:'Longsword',b:5,d:[1,8,3]}},{cls:'Cleric',ac:15,sv:{DEX:0,WIS:5,CON:2,STR:1},look:5,atk:{n:'Mace',b:3,d:[1,6,1]}}];
+const FOES={
+  kobold:{n:'Kobold',hp:5,ac:12,b:4,d:[1,6,2],dex:2,pack:1},
+  shade:{n:'Mirror Shade',hp:12,ac:12,b:4,d:[1,6,2],dex:2,psy:1},
+  mephit:{n:'Steam Mephit',hp:10,ac:10,b:2,d:[1,4,0],dex:1,breath:1},
+  mimic:{n:'Mimic',hp:40,ac:12,b:5,d:[1,8,3],dex:1,stick:1},
+  wyrm:{n:'Ember Wyrm',hp:45,ac:15,b:4,d:[2,6,2],dex:0,fire:1}
+};
+const STORY=[
+  {name:'The Kobold Gate',read:'A rope bridge sways over a dark chasm. On the far ledge, four kobolds raise their spears and shriek a warning.',steps:[
+    {t:'trap',text:'Someone has to cross first, and the third plank looks rotten. Who goes?',save:'DEX',dc:12,dmg:[1,6,0],fail:'The plank snaps. You catch the ropes, but slam into them hard.',ok:'You spot the rotten plank and step over it.'},
+    {t:'fight',text:'The kobolds charge, spears first. They fight dirty when they gang up.',foes:['kobold','kobold','kobold','kobold']},
+    {t:'loot',text:'One kobold carried a Potion of Healing (heals 2d4+2). Either of you can use it as an action.',potion:1},
+    {t:'rest'}]},
+  {name:'The Hall of Mirrors',read:'Cracked mirrors line a long hall. Your reflections move a half-second after you do.',steps:[
+    {t:'hazard',text:'Your reflections twist into your worst fears. Each of you makes a WIS save.',save:'WIS',dc:12,dmg:[1,6,0],fail:'The glass shows you something you can\'t unsee.',ok:'You look away in time.'},
+    {t:'fight',text:'The first mirror cracks, and two shades step out of the glass. Their touch drags fear back in.',foes:['shade','shade']},
+    {t:'search',text:'Only one mirror shows no reflection: the way out. Who searches?',dc:13,dmg:[1,4,0]},
+    {t:'rest'}]},
+  {name:'The Steam Vents',read:'An old dwarven forge, half flooded. Scalding steam hisses from cracks in the floor.',steps:[
+    {t:'fight',text:'Three steam mephits rise giggling from the vents. Every round, the vents erupt.',foes:['mephit','mephit','mephit'],vents:1},
+    {t:'loot',text:'Behind the forge is a cool Healing Spring. Drinking from it restores 1 layer for each of you.',spring:1},
+    {t:'rest'}]},
+  {name:'The Living Chest',read:'An iron-bound chest sits alone on a pedestal, its lock carved with words. Something inside shifts.',steps:[
+    {t:'riddle',text:'The lock reads: "The more of me you take, the more you leave behind." What is it?',opts:['Footsteps','Time','Memories'],ans:0},
+    {t:'fight',text:'The chest splits open into teeth and a sticky tongue. It was a Mimic all along.',foes:['mimic'],ifWrong:1},
+    {t:'loot',text:'Inside: a second Potion of Healing and the Ember Cloak, which halves dragon fire. Who wears the cloak?',potion:1,cloak:1},
+    {t:'rest'}]},
+  {name:'The Ember Wyrm',read:'Gold piles to the ceiling. A red-scaled dragon uncoils from the hoard, smoke curling from its jaws.',steps:[
+    {t:'fight',text:'The Ember Wyrm rises. Each round the hoard shifts under your feet, and its fire breath can come at any time.',foes:['wyrm'],lair:1},
+    {t:'win'}]}
+];
+let ADV=null,DRIVING=false,LAST={nat:null};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const alive=i=>S.heroes[i].hp>0;
+const canAct=i=>!R||ME()===i;
+const stepOf=A=>A&&STORY[A.sc]?.steps[A.st];
+const inFight=()=>ADV&&!ADV.done&&stepOf(ADV)?.t==='fight'&&!ADV.cleared;
+function normA(v){
+  if(!v)return null;
+  const A={...v};
+  A.foes=Array.isArray(v.foes)?v.foes:Object.values(v.foes||{});
+  A.order=Array.isArray(v.order)?v.order:Object.values(v.order||{});
+  A.log=Array.isArray(v.log)?v.log:Object.values(v.log||{});
+  A.need=Array.isArray(v.need)?v.need:Object.values(v.need||{});
+  A.fx={ps:{},stuck:{},skip:{},used:{},...(v.fx||{})};
+  ['ps','stuck','skip','used'].forEach(k=>A.fx[k]=A.fx[k]||{});
+  return A;
+}
+function addLog(A,m){A.log.unshift(m);A.log=A.log.slice(0,8)}
+function commitAdv(A){
+  A.seq=(A.seq||0)+1;A.t=Date.now();ADV=A;
+  if(R)R.ref.child('adv').set(JSON.parse(JSON.stringify(A))).catch(fbErr);
+  else S.adv=A;
+  save();renderStory();renderSheets();
+}
+function newAdv(){
+  const A=normA({sc:0,st:0,seq:0,round:0,ti:0,order:[],foes:[],log:[],need:[],potions:0,cloak:-1,wrong:0,done:0,lost:0,cleared:0,fx:{}});
+  addLog(A,'The adventure begins.');
+  enterStep(A);return A;
+}
+function setScene(n){
+  if(S.scene!==n){S.scene=n;S.heroes.forEach(h=>{h.u2=false;h.kiss=false});pushScene();pushHero(0,1)}
+}
+function enterStep(A){
+  const st=stepOf(A);A.need=[];A.cleared=0;A.lost=0;A.pick=-1;
+  if(!st)return;
+  setScene(A.sc);
+  if(st.t==='fight'){
+    if(st.ifWrong&&!A.wrong){nextStep(A);return}
+    A.foes=st.foes.map(k=>({k,n:FOES[k].n,hp:FOES[k].hp,max:FOES[k].hp}));
+    const many={};A.foes.forEach(f=>many[f.k]=(many[f.k]||0)+1);const cnt={};
+    A.foes.forEach(f=>{if(many[f.k]>1){cnt[f.k]=(cnt[f.k]||0)+1;f.n+=' '+cnt[f.k]}});
+    A.order=['h0','h1',...A.foes.map((_,j)=>'f'+j)];
+    A.round=1;A.ti=0;A.fx={ps:{},stuck:{},skip:{},used:{},bless:0,gb:-1,surge:0,focus:-1,healer:-1,ready:0,breathed:{}};
+    addLog(A,`Round 1. ${S.heroes[0].name} goes first.`);
+    roundStart(A);skipDead(A);
+  }
+  if(st.t==='hazard')A.need=[0,1].filter(alive);
+  if(st.t==='win'){A.done=1;addLog(A,'The Ember Wyrm falls. The hoard is yours.')}
+}
+function nextStep(A){
+  A.st++;
+  if(A.st>=STORY[A.sc].steps.length){A.sc++;A.st=0;if(STORY[A.sc])addLog(A,`Scene ${A.sc+1}: ${STORY[A.sc].name}.`)}
+  enterStep(A);
+}
+const turnKey=A=>A.order[A.ti]||'';
+const heroTurn=A=>turnKey(A)[0]==='h'?+turnKey(A)[1]:-1;
+const foeTurn=A=>turnKey(A)[0]==='f'?+turnKey(A).slice(1):-1;
+function roundStart(A){
+  const st=stepOf(A);
+  if(st.vents)[0,1].filter(alive).forEach(i=>autoSave(A,i,'DEX',11,[1,6,0],'A vent erupts under'));
+  if(st.lair&&A.round>1){const i=[0,1].filter(alive).sort((a,b)=>S.heroes[b].hp-S.heroes[a].hp)[0];if(i!=null)autoSave(A,i,'DEX',12,[1,6,0],'The hoard slides out from under')}
+}
+function autoSave(A,i,stat,dc,dmg,what,half,mult=1){
+  const r=roll(1,20)+HS[i].sv[stat]+(A.fx?.bless?roll(1,4):0);
+  let d=roll(dmg[0],dmg[1])+dmg[2];
+  if(r>=dc){if(!half){addLog(A,`${what} ${S.heroes[i].name}, who dodges (${r} vs DC ${dc}).`);return}d=Math.floor(d/2)}
+  d=Math.floor(d*mult);
+  addLog(A,`${what} ${S.heroes[i].name}: ${d} damage (save ${r} vs DC ${dc}).`);
+  hurt(i,d);
+}
+function hurt(i,d){if(d>0)setHP(i,S.heroes[i].hp-d,`took ${d}`)}
+function skipDead(A){
+  for(let guard=0;guard<20;guard++){
+    const k=turnKey(A);
+    if(!k){A.ti=0;A.round++;addLog(A,`Round ${A.round}.`);roundStart(A);continue}
+    if(k[0]==='f'&&A.foes[+k.slice(1)].hp<=0){A.ti++;continue}
+    if(k[0]==='h'){const i=+k[1];if(!alive(i)){A.ti++;continue}if(A.fx.skip[i]){A.fx.skip[i]=0;addLog(A,`${S.heroes[i].name} is still catching their breath from the Recharge.`);A.ti++;continue}}
+    return;
+  }
+}
+function checkEnd(A){
+  if(A.foes.every(f=>f.hp<=0)){A.cleared=1;addLog(A,'The last enemy falls.');return true}
+  if(![0,1].some(alive)){A.lost=1;addLog(A,'Both heroes are down. The dungeon wins this round.');return true}
+  return false;
+}
+function endTurn(A){
+  if(checkEnd(A))return;
+  A.fx.used={};
+  if(A.fx.surge){A.fx.surge=0;addLog(A,`${S.heroes[heroTurn(A)].name} surges into a second action.`);return}
+  A.ti++;skipDead(A);
+  if(checkEnd(A))return;
+}
+async function driveFoes(){
+  if(DRIVING)return;DRIVING=true;
+  try{
+    while(ADV&&inFight()&&!ADV.lost&&foeTurn(ADV)>=0){
+      await sleep(1100);
+      const A=normA(JSON.parse(JSON.stringify(ADV)));
+      foeAct(A,foeTurn(A));
+      await sleep(300);
+      endTurn(A);commitAdv(A);
+    }
+  }finally{DRIVING=false}
+}
+function pickTarget(A,f){
+  const up=[0,1].filter(alive);
+  if(up.length===1)return up[0];
+  if(f.k==='kobold'&&A.fx.focus>=0&&alive(A.fx.focus))return A.fx.focus;
+  if(f.k==='wyrm'&&A.fx.healer>=0&&alive(A.fx.healer))return A.fx.healer;
+  return up.sort((a,b)=>S.heroes[a].hp-S.heroes[b].hp)[0];
+}
+function foeAttack(A,f,i,dice,label){
+  const F=FOES[f.k];let a=roll(1,20);
+  if(F.pack&&A.foes.filter(x=>x.k==='kobold'&&x.hp>0).length>1)a=Math.max(a,roll(1,20));
+  const tot=a+F.b,ac=HS[i].ac,nm=S.heroes[i].name;
+  if(a===1||(a!==20&&tot<ac)){addLog(A,`${f.n} ${label} ${nm} and misses (${tot} vs AC ${ac}).`);return false}
+  const d=roll(dice[0]*(a===20?2:1),dice[1])+dice[2];
+  addLog(A,`${f.n} ${label} ${nm}${a===20?' with a critical hit':''}: ${d} damage.`);
+  hurt(i,d);return true;
+}
+function foeAct(A,j){
+  const f=A.foes[j],F=FOES[f.k];if(!f||f.hp<=0)return;
+  const up=[0,1].filter(alive);if(!up.length)return;
+  if(F.breath&&!A.fx.breathed[j]&&up.length===2){A.fx.breathed[j]=1;addLog(A,`${f.n} exhales a cloud of scalding steam.`);up.forEach(i=>autoSave(A,i,'DEX',10,[2,4,0],'Steam hits',true));return}
+  if(F.fire){
+    if(!A.fx.ready&&A.round>1&&roll(1,6)===6)A.fx.ready=1;
+    if(A.fx.ready){A.fx.ready=0;addLog(A,'The Ember Wyrm rears back and breathes fire.');up.forEach(i=>autoSave(A,i,'DEX',13,[3,6,0],'Dragon fire engulfs',true,A.cloak===i?0.5:1));return}
+    const i=pickTarget(A,f);
+    if(up.length===2&&Math.random()<0.5){up.forEach(t=>foeAttack(A,f,t,[1,6,3],'claws at'));return}
+    foeAttack(A,f,i,F.d,'bites');return;
+  }
+  const i=pickTarget(A,f);
+  if(F.pack)A.fx.focus=i;
+  const hit=foeAttack(A,f,i,F.d,F.stick?'lashes its tongue at':F.psy?'reaches for':'attacks');
+  if(hit&&F.psy&&alive(i)){autoSave(A,i,'WIS',12,[1,6,0],'Fear grips')}
+  if(hit&&F.stick&&alive(i)){A.fx.stuck[i]=1;addLog(A,`${S.heroes[i].name} is stuck to the Mimic. Attacks have disadvantage until they break free.`)}
+}
+
+/* hero actions */
+const heroRoll=(label,mod,dc,adv)=>S.mode==='own'?askRoll(label+(dc?` (DC ${dc})`:''),1,20,mod):bigRoll({n:1,s:20,m:mod,dc,adv,label});
+async function act(fn){
+  const A=normA(JSON.parse(JSON.stringify(ADV)));const seq=A.seq;
+  await fn(A);
+  if(ADV&&ADV.seq!==seq&&R){banner('The game moved on while you were rolling. Try again.');return}
+  commitAdv(A);
+  if(foeTurn(A)>=0&&inFight())driveFoes();
+}
+function blessMod(A){return A.fx.bless?roll(1,4):0}
+async function weaponAttack(A,i,j,kind){
+  const f=A.foes[j],F=FOES[f.k],h=S.heroes[i],nm=h.name;
+  if(kind==='flame'){
+    const sv=roll(1,20)+F.dex;
+    if(sv>=13){addLog(A,`${nm}'s Sacred Flame washes over ${f.n}, who dodges (${sv} vs DC 13).`);return}
+    const d=await getRoll('Sacred Flame damage',1,8,0);
+    dmgFoe(A,j,d,`${nm}'s Sacred Flame burns ${f.n}`);return;
+  }
+  const w=kind==='bolt'?{n:'Guiding Bolt',b:5,d:[4,6,0]}:HS[i].atk;
+  let adv=0;if(A.fx.gb===j){adv=1;A.fx.gb=-1}if(A.fx.stuck[i])adv=adv>0?0:-1;
+  const m=w.b+blessMod(A);
+  LAST.nat=null;
+  const tot=await heroRoll(`${nm}: ${w.n} vs ${f.n}`,m,F.hp?FOES[f.k].ac:0,adv);
+  const nat=LAST.nat;
+  if(nat===1||(nat!==20&&tot<F.ac)){addLog(A,`${nm}'s ${w.n} misses ${f.n} (${tot} vs AC ${F.ac}).`);return}
+  let d=await getRoll(`${w.n} damage${nat===20?' (critical!)':''}`,w.d[0]*(nat===20?2:1),w.d[1],w.d[2]);
+  if(A.fx.ps[i]&&kind!=='bolt'){A.fx.ps[i]=0;const p=roll(1,8);d+=p;addLog(A,`Power Strike adds ${p}.`)}
+  if(kind==='bolt')A.fx.gb=j;
+  dmgFoe(A,j,d,`${nm}'s ${w.n} hits ${f.n}`);
+}
+function dmgFoe(A,j,d,what){
+  const f=A.foes[j];f.hp=Math.max(0,f.hp-d);
+  addLog(A,`${what} for ${d}${f.hp<=0?`. ${f.n} is defeated!`:` (${f.hp}/${f.max} left).`}`);
+}
+function spend(i,c){const h=S.heroes[i];if(h.mana<c)return false;h.mana-=c;pushHero(i);render();return true}
+async function heroHeal(A,i,t,label,dice){const v=await getRoll(`${label} on ${S.heroes[t].name}`,...dice);setHP(t,S.heroes[t].hp+v,`${label} +${v}`);addLog(A,`${S.heroes[i].name}'s ${label} heals ${S.heroes[t].name} for ${v}.`);if(i===1)A.fx.healer=1}
+function chooseFoe(i,kind){
+  const A=ADV;const opts=A.foes.map((f,j)=>f.hp>0?`<button class="hot" data-gm="atk" data-i="${i}" data-j="${j}" data-kind="${kind}">${esc(f.n)}<span>${f.hp}/${f.max} HP · AC ${FOES[f.k].ac}</span></button>`:'').join('');
+  modal(`<h2>Pick a target</h2><div class="abil" style="grid-template-columns:minmax(0,1fr)">${opts}</div><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);
+}
+function chooseHero(i,what){
+  modal(`<h2>Who gets it?</h2><div class="row">${[0,1].map(t=>`<button class="cool" data-gm="${what}" data-i="${i}" data-t="${t}" ${alive(t)?'':'disabled'}>${esc(S.heroes[t].name)}</button>`).join('')}<button data-act="close">Cancel</button></div>`);
+}
+let RECHARGE_TURN=-1;
+async function gm(b){
+  const g=b.dataset.gm,i=+b.dataset.i,j=+b.dataset.j,t=+b.dataset.t;
+  if(g==='start'){commitAdv(newAdv());return}
+  if(g==='restart'){modal(`<h2>Restart the adventure?</h2><p class="note">Back to Scene 1 with full layers and mana${online()?' on both phones':''}. Written cards stay.</p><div class="row"><button class="hot" data-gm="restartGo">Restart</button><button data-act="close">Cancel</button></div>`);return}
+  if(g==='restartGo'){close();const h=freshHeroes();h.forEach((x,k)=>x.name=S.heroes[k].name);S.heroes=h;pushHero(0,1);render();commitAdv(newAdv());return}
+  if(g==='stop'){modal(`<h2>Turn off the game master?</h2><p class="note">You'll go back to running scenes yourself from the doc. Heroes keep their current layers.</p><div class="row"><button class="hot" data-gm="stopGo">Turn off</button><button data-act="close">Cancel</button></div>`);return}
+  if(g==='stopGo'){close();ADV=null;if(R)R.ref.child('adv').remove().catch(fbErr);else delete S.adv;save();render();renderStory();return}
+  if(g==='next'){await act(A=>nextStep(A));return}
+  if(g==='pick'){await act(A=>{A.pick=i;A.need=[i]});return}
+  if(g==='save'){const st=stepOf(ADV);const tot=await heroRoll(`${S.heroes[i].name}: ${st.save} save`,HS[i].sv[st.save],st.dc);
+    await act(A=>{A.need=A.need.filter(x=>x!==i);const okk=tot>=st.dc;
+      if(okk)addLog(A,`${S.heroes[i].name}: ${st.ok} (${tot})`);else{const d=roll(...st.dmg.slice(0,2))+st.dmg[2];addLog(A,`${S.heroes[i].name}: ${st.fail} ${d} damage (${tot}).`);hurt(i,d)}
+      if(st.t==='trap')A.cleared=1;if(st.t==='hazard'&&!A.need.length)A.cleared=1});return}
+  if(g==='search'){const st=stepOf(ADV);const tot=await heroRoll(`${S.heroes[i].name} searches the mirrors`,HS[i].look,st.dc);
+    await act(A=>{if(tot>=st.dc){A.cleared=1;addLog(A,`${S.heroes[i].name} finds the mirror with no reflection (${tot}). The way out opens.`)}else{const d=roll(1,4);addLog(A,`${S.heroes[i].name} touches the wrong mirror and recoils: ${d} damage (${tot}). Try again.`);hurt(i,d)}});return}
+  if(g==='answer'){await act(A=>{const st=stepOf(A);const okk=i===st.ans;A.wrong=okk?0:1;A.cleared=1;addLog(A,okk?'"Footsteps." The lock clicks open, and the real chest behind the pedestal slides out.':`"${st.opts[i]}." The chest's lid creaks... and grins.`)});return}
+  if(g==='loot'){await act(A=>{const st=stepOf(A);A.cleared=1;if(st.potion){A.potions++;addLog(A,'Potion of Healing added to your packs.')}if(st.spring){[0,1].filter(alive).forEach(k=>setHP(k,Math.min(30,(layers(S.heroes[k].hp)+1)*6),'Healing Spring'));addLog(A,'The spring restores a layer to each of you.')}});return}
+  if(g==='cloak'){await act(A=>{A.cloak=i;A.cleared=1;A.potions++;addLog(A,`${S.heroes[i].name} wears the Ember Cloak. Potion added to your packs.`)});return}
+  if(g==='retry'){await act(A=>{[0,1].forEach(k=>{S.heroes[k].hp=18;S.heroes[k].mana=S.heroes[k].max});pushHero(0,1);render();addLog(A,'You regroup at 3 layers each with full mana and face the fight again.');enterStep(A)});return}
+  if(g==='target'){chooseFoe(i,b.dataset.kind);return}
+  if(g==='atk'){close();const kind=b.dataset.kind;if(kind==='bolt'&&!spend(i,2))return;await act(async A=>{await weaponAttack(A,i,j,kind);endTurn(A)});return}
+  if(g==='ps'){if(!spend(i,1))return;await act(A=>{A.fx.ps[i]=1;A.fx.used.bonus=1;addLog(A,`${S.heroes[i].name} readies a Power Strike.`)});return}
+  if(g==='sw'){if(!spend(i,2))return;const v=await getRoll('Second Wind',1,10,3);setHP(i,S.heroes[i].hp+v,`Second Wind +${v}`);await act(A=>{A.fx.used.bonus=1;addLog(A,`${S.heroes[i].name} catches a Second Wind: +${v}.`)});return}
+  if(g==='surge'){if(!spend(i,3))return;await act(A=>{A.fx.surge=1;addLog(A,`${S.heroes[i].name} uses Action Surge and will act twice.`)});return}
+  if(g==='bless'){if(!spend(i,3))return;await act(A=>{A.fx.bless=1;addLog(A,`${S.heroes[i].name} casts Bless. Both heroes add 1d4 to attacks and saves this fight.`);endTurn(A)});return}
+  if(g==='cure'||g==='word'||g==='potion'){chooseHero(i,g+'T');return}
+  if(g==='cureT'){close();if(!spend(i,2))return;await act(async A=>{await heroHeal(A,i,t,'Cure Wounds',[1,8,6]);endTurn(A)});return}
+  if(g==='wordT'){close();if(!spend(i,2))return;await act(async A=>{await heroHeal(A,i,t,'Healing Word',[1,4,5]);A.fx.used.bonus=1});return}
+  if(g==='potionT'){close();await act(async A=>{if(A.potions<1)return;A.potions--;await heroHeal(A,i,t,'Potion of Healing',[2,4,2]);if(inFight())endTurn(A)});return}
+  if(g==='free'){const tot=await heroRoll(`${S.heroes[i].name} breaks free`,HS[i].sv.STR,13);await act(A=>{if(tot>=13){A.fx.stuck[i]=0;addLog(A,`${S.heroes[i].name} tears free of the Mimic (${tot}).`)}else addLog(A,`${S.heroes[i].name} is still stuck (${tot}).`);endTurn(A)});return}
+  if(g==='kiss'){const d=1-i;S.heroes[d].kiss=true;const v=i===1?12:6;setHP(d,v,`revived by ${S.heroes[i].name}'s Kiss of Life`);await act(A=>{addLog(A,`${S.heroes[i].name}'s Kiss of Life brings ${S.heroes[d].name} back.`);endTurn(A)});return}
+  if(g==='recharge'){RECHARGE_TURN=i;recharge(i);return}
+  if(g==='end'){await act(A=>{addLog(A,`${S.heroes[i].name} holds their ground.`);endTurn(A)});return}
+  if(g==='drive'){driveFoes();return}
+  if(g==='reward'){const c=draw(3);if(!c){modal(`<h2>No 3-flame cards</h2><p class="note">Add some to the deck.</p><button data-act="close">OK</button>`);return}modal(cardHTML(c,'Your reward',`<button class="hot" data-act="close">Done</button>`));setTimeout(()=>$('flip')?.classList.add('flip'),250);return}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gm]');if(!b||b.disabled)return;gm(b).catch(err=>{console.error(err);banner('Something went wrong: '+(err?.message||err))})});
+function afterRecharge(i){
+  if(RECHARGE_TURN!==i){RECHARGE_TURN=-1;return}RECHARGE_TURN=-1;
+  if(!inFight()||heroTurn(ADV)!==i)return;
+  act(A=>{A.fx.skip[1-i]=alive(1-i)?1:0;addLog(A,`${S.heroes[i].name} spends the turn on a Recharge${alive(1-i)?`, and ${S.heroes[1-i].name} gives up their next turn for it`:''}.`);endTurn(A)});
+}
+function renderStory(){
+  const el=$('story');if(!el)return;
+  document.body.classList.toggle('gm',!!ADV);
+  if(!ADV){el.innerHTML=`<div class="story"><div class="sthead"><h2>Game master</h2></div><p>Let the app run the adventure: it narrates, runs the monsters, calls for saves and keeps the turn order, so you both get to play.</p><div class="row"><button class="hot" data-gm="start">Start the adventure</button></div><p class="note">Or leave it off and run each scene yourselves from the doc.</p></div>`;return}
+  const A=ADV,st=stepOf(A),sc=STORY[Math.min(A.sc,STORY.length-1)];
+  const me=ME();
+  let body='',acts='';
+  if(A.done||!st){body=`<p class="read">${esc(st?.text||'')}</p><p>You beat the Ember Wyrm and the vault is yours. Each of you draws a 3-flame reward card for the other.</p>`;acts=`<button class="hot" data-gm="reward">Draw my reward card</button><button data-gm="restart">Play again</button>`}
+  else if(st.t==='fight'){
+    const foes=A.foes.map((f,j)=>`<div class="foe${f.hp<=0?' dead':''}${foeTurn(A)===j?' now':''}"><span>${esc(f.n)}</span><div class="bar"><i style="width:${Math.round(f.hp/f.max*100)}%"></i></div><b>${f.hp}/${f.max}</b></div>`).join('');
+    body=`<p>${esc(st.text)}</p><div class="foes">${foes}</div>`;
+    if(A.lost){body+=`<p class="turn">Both heroes are down.</p>`;acts=`<button class="hot" data-act="forfeit" data-h="${online()?me:0}">Draw a forfeit</button><button class="cool" data-gm="retry">Regroup and fight again</button>`}
+    else if(A.cleared){body+=`<p class="turn">Victory. The way forward is clear.</p>`;acts=`<button class="hot" data-gm="next">Continue</button>`}
+    else{
+      const hi=heroTurn(A),fj=foeTurn(A);
+      body+=`<p class="turn">Round ${A.round} · ${hi>=0?`${esc(S.heroes[hi].name)}'s turn`:`${esc(A.foes[fj]?.n||'Enemy')} acts…`}</p>`;
+      if(hi>=0&&canAct(hi)){
+        const h=S.heroes[hi],u=A.fx.used.bonus,P=A.potions>0,down=!alive(1-hi)&&!S.heroes[1-hi].kiss;
+        const B=(g,label,sub,cls='',dis=false)=>`<button class="${cls}" data-gm="${g}" data-i="${hi}" ${dis?'disabled':''}>${label}<span>${sub}</span></button>`;
+        const list=hi===0?[
+          B('target" data-kind="weapon','Longsword','+5 to hit, 1d8+3','hot'),
+          B('ps','Power Strike','1 mana · bonus · +1d8 next hit','',h.mana<1||u||A.fx.ps[0]),
+          B('sw','Second Wind','2 mana · bonus · heal 1d10+3','',h.mana<2||u),
+          B('surge','Action Surge','3 mana · act twice','',h.mana<3||A.fx.surge)
+        ]:[
+          B('target" data-kind="weapon','Mace','+3 to hit, 1d6+1','hot'),
+          B('target" data-kind="flame','Sacred Flame','free · DEX save DC 13 or 1d8','hot'),
+          B('target" data-kind="bolt','Guiding Bolt','2 mana · +5, 4d6, next attack advantage','',h.mana<2),
+          B('cure','Cure Wounds','2 mana · action · heal 1d8+6','cool',h.mana<2),
+          B('word','Healing Word','2 mana · bonus · heal 1d4+5','cool',h.mana<2||u),
+          B('bless','Bless','3 mana · +1d4 for the fight','',h.mana<3||A.fx.bless)
+        ];
+        if(A.fx.stuck[hi])list.unshift(B('free','Break free','STR check DC 13','hot'));
+        if(down)list.push(B('kiss','Kiss of Life',`bring ${esc(S.heroes[1-hi].name)} back`,'hot'));
+        if(P)list.push(B('potion','Potion',`${A.potions} left · heal 2d4+2`,'cool'));
+        list.push(B('recharge','Recharge','draw a card · costs both turns','cool'));
+        list.push(B('end','End turn','do nothing else'));
+        acts=`<div class="abil gmacts">${list.join('')}</div>`;
+      }else if(hi>=0){acts=`<p class="note">Waiting for ${esc(S.heroes[hi].name)}…</p>`}
+      else if(!DRIVING&&Date.now()-(A.t||0)>6000){acts=`<button data-gm="drive">Enemies are stuck: run their turn</button>`}
+    }
+  }
+  else if(st.t==='trap'||st.t==='search'){
+    body=`<p>${esc(st.text)}</p>`;
+    if(A.cleared)acts=`<button class="hot" data-gm="next">Continue</button>`;
+    else if(st.t==='trap'&&A.pick>=0){const i=A.pick;acts=canAct(i)?`<button class="hot" data-gm="save" data-i="${i}">Roll ${st.save} save (DC ${st.dc})</button>`:`<p class="note">Waiting for ${esc(S.heroes[i].name)} to roll…</p>`}
+    else acts=[0,1].filter(alive).map(i=>st.t==='trap'?`<button class="cool" data-gm="pick" data-i="${i}">${esc(S.heroes[i].name)} goes first</button>`:(canAct(i)?`<button class="cool" data-gm="search" data-i="${i}">${esc(S.heroes[i].name)} searches (+${HS[i].look})</button>`:'')).join('')||'<p class="note">Your partner is searching…</p>';
+  }
+  else if(st.t==='hazard'){
+    body=`<p>${esc(st.text)}</p>`;
+    if(A.cleared)acts=`<button class="hot" data-gm="next">Continue</button>`;
+    else acts=A.need.map(i=>canAct(i)?`<button class="hot" data-gm="save" data-i="${i}">${esc(S.heroes[i].name)}: roll ${st.save} save (DC ${st.dc})</button>`:`<p class="note">Waiting for ${esc(S.heroes[i].name)} to roll…</p>`).join('');
+  }
+  else if(st.t==='riddle'){
+    body=`<p>${esc(st.text)}</p>`;
+    acts=A.cleared?`<button class="hot" data-gm="next">Continue</button>`:st.opts.map((o,k)=>`<button class="cool" data-gm="answer" data-i="${k}">${esc(o)}</button>`).join('');
+  }
+  else if(st.t==='loot'){
+    body=`<p>${esc(st.text)}</p>`;
+    if(A.cleared)acts=`<button class="hot" data-gm="next">Continue</button>`;
+    else if(st.cloak)acts=[0,1].map(i=>`<button class="cool" data-gm="cloak" data-i="${i}">${esc(S.heroes[i].name)} wears it</button>`).join('');
+    else acts=`<button class="hot" data-gm="loot">Take it</button>`;
+  }
+  else if(st.t==='rest'){
+    body=`<p>You catch your breath before going deeper. Each of you can Recharge once now, from the button on your sheet. Potions in your packs: ${A.potions}.</p>`;
+    acts=`<button class="hot" data-gm="next">Move on to Scene ${A.sc+2}</button>`+(A.potions?`<button class="cool" data-gm="potion" data-i="${online()?me:0}">Drink a potion</button>`:'');
+  }
+  el.innerHTML=`<div class="story">
+    <div class="sthead"><h2>Scene ${Math.min(A.sc,4)+1}: ${esc(sc.name)}</h2><div class="row"><button class="small" data-gm="restart">Restart</button><button class="small" data-gm="stop">Game master off</button></div></div>
+    ${A.st===0&&!A.done?`<p class="read">${esc(sc.read)}</p>`:''}${body}
+    <div class="row gmrow">${acts}</div>
+    <ol class="glog">${A.log.map(m=>`<li>${esc(m)}</li>`).join('')}</ol>
+  </div>`;
+}
+setInterval(()=>{if(ADV&&inFight()&&foeTurn(ADV)>=0&&!DRIVING)renderStory()},3000);
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
@@ -544,9 +901,9 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.classList.contains('name')){const i=+e.target.dataset.h;S.heroes[i].name=e.target.value.trim()||'Hero';render();pushHero(i)}});
 $('dice').innerHTML=[4,6,8,10,12,20].map(s=>`<button data-die="${s}">d${s}</button>`).join('');
-let ADV=0;
-$('adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;ADV=+b.dataset.adv;[...$('adv').children].forEach(x=>x.classList.toggle('on',x===b))});
-$('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if(!b)return;const s=+b.dataset.die,m=+$('mod').value||0,dc=+$('dc').value||null;bigRoll({n:1,s,m,dc,adv:s===20?ADV:0,label:dc?'Ability check':`d${s} roll`})});
+let DADV=0;
+$('adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;DADV=+b.dataset.adv;[...$('adv').children].forEach(x=>x.classList.toggle('on',x===b))});
+$('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if(!b)return;const s=+b.dataset.die,m=+$('mod').value||0,dc=+$('dc').value||null;bigRoll({n:1,s,m,dc,adv:s===20?DADV:0,label:dc?'Ability check':`d${s} roll`})});
 function applyMode(){const own=S.mode==='own';$('modeBtn').textContent=own?'Dice: my own':'Dice: app';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Dice button at the top.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save()});
@@ -567,6 +924,7 @@ document.addEventListener('click',e=>{if(e.target.id!=='confirmReset')return;
   else{const d=S.deck.map(c=>({...c,used:false}));const keep={mode:S.mode,lastRoom:S.lastRoom};S=fresh();S.deck=d;Object.assign(S,keep)}
   close();render();applyMode();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
+ADV=S.room?null:normA(S.adv);
 render();applyMode();if(!S.mode&&!/^#invite=/.test(location.hash))pickMode();
 const rejoin=S.room?join(S.room.name,S.room.pass,S.room.me,false).then(()=>render()).catch(()=>{banner("Couldn't reach your room. Playing on this phone for now.")}):Promise.resolve();
 rejoin.finally(()=>{checkInvite();if(!S.mode&&!$('layer').innerHTML)pickMode()});

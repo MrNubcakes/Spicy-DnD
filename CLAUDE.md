@@ -16,3 +16,9 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
   Heroes, `scene` and `pause` are plain. Local state keeps `room` {name,pass,me} and `local` (the
   one-phone game saved while in a room). Do not change the room id or key derivation: it would
   orphan existing rooms and their cards.
+- Game master (scripted DM): `STORY` (5 scenes of steps: trap, hazard, fight, search, riddle, loot,
+  rest, win), `FOES`, `HS` (hero combat stats) in `index.html`. Live state is `ADV`: local `S.adv`,
+  online `rooms/<id>/adv`. The phone that ends a hero turn runs the enemy turns (`driveFoes`).
+  Hero actions only show on that hero's phone in a room. Future AI narration should hook into
+  `addLog`/`renderStory` text, keeping the rules engine deterministic. Balance was checked with a
+  scripted full playthrough (wins without retries when Recharges are used between scenes).
