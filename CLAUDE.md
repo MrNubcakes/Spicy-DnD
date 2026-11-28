@@ -45,3 +45,7 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
 - Deck rule: 1-flame cards are a shared pile anyone draws. 2- and 3-flame cards are personal: a card
   written by hero `w` can only be drawn for hero `1-w` (`draw(f,max,forHero)`, `okFor`). Recharges,
   forfeits and rewards pass the hero the card is for. One-phone mode asks who wrote each card.
+- Enemies are distinct creatures from real mythology (no numbered duplicates): Redcap, Boggart,
+  Knocker, Spriggan (fae band, `pack`); Doppelgänger, Eidolon (`psy`); Salamander, Ifrit, Undine
+  (`breath`); Tsukumogami (`stick`); Fáfnir (`fire`, `boss`). Old keys (kobold, shade, mephit, mimic,
+  wyrm) are aliases so saved games keep working. Scene 1 is The Redcap Bridge, scene 5 Fáfnir's Hoard.

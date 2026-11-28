@@ -237,7 +237,7 @@ body.gm #prevScene,body.gm #nextScene{display:none}
 
 <script>
 {
-const SCENES=['The Kobold Gate · Fighter DMs','The Hall of Mirrors · Cleric DMs','The Steam Vents · Fighter DMs','The Living Chest · Cleric DMs','The Ember Wyrm · both DM'];
+const SCENES=['The Redcap Bridge · Fighter DMs','The Hall of Mirrors · Cleric DMs','The Steam Vents · Fighter DMs','The Living Chest · Cleric DMs','Fáfnir\'s Hoard · both DM'];
 const ABIL=[
   [{n:'Power Strike',c:1,d:'+1d8 damage on a hit',r:[1,8,0]},{n:'Second Wind',c:2,d:'Heal self 1d10+3',heal:[1,10,3],self:true},{n:'Action Surge',c:3,d:'Take a second action'}],
   [{n:'Cure Wounds',c:2,d:'Heal 1d8+6, touch',heal:[1,8,6]},{n:'Healing Word',c:2,d:'Heal 1d4+5, 60 ft',heal:[1,4,5]},{n:'Guiding Bolt',c:2,d:'+5 to hit, 4d6',r:[4,6,0]},{n:'Bless',c:3,d:'+1d4 attacks & saves'}]
@@ -583,34 +583,42 @@ function useAbil(i,k){
 /* ---------- automated game master ---------- */
 const HS=[{cls:'Fighter',ac:16,sv:{DEX:1,WIS:1,CON:4,STR:5},look:3,atk:{n:'Longsword',b:5,d:[1,8,3]}},{cls:'Cleric',ac:15,sv:{DEX:0,WIS:5,CON:2,STR:1},look:5,atk:{n:'Mace',b:3,d:[1,6,1]}}];
 const FOES={
-  kobold:{n:'Kobold',hp:5,ac:12,b:4,d:[1,6,2],dex:2,pack:1},
-  shade:{n:'Mirror Shade',hp:12,ac:12,b:4,d:[1,6,2],dex:2,psy:1},
-  mephit:{n:'Steam Mephit',hp:10,ac:10,b:2,d:[1,4,0],dex:1,breath:1},
-  mimic:{n:'Mimic',hp:40,ac:12,b:5,d:[1,8,3],dex:1,stick:1},
-  wyrm:{n:'Ember Wyrm',hp:45,ac:15,b:4,d:[2,6,2],dex:0,fire:1}
+  redcap:{n:'Redcap',hp:6,ac:13,b:4,d:[1,8,1],dex:2,pack:1,verb:'slashes at'},
+  boggart:{n:'Boggart',hp:6,ac:11,b:4,d:[1,6,2],dex:0,pack:1,verb:'pounds'},
+  knocker:{n:'Knocker',hp:4,ac:12,b:4,d:[1,6,1],dex:2,pack:1,verb:'swings a pick at'},
+  spriggan:{n:'Spriggan',hp:5,ac:14,b:3,d:[1,6,2],dex:1,pack:1,verb:'lashes a root at'},
+  doppel:{n:'Doppelgänger',hp:12,ac:12,b:4,d:[1,6,2],dex:2,psy:1,verb:'mirrors a strike at'},
+  eidolon:{n:'Eidolon',hp:10,ac:13,b:4,d:[1,6,1],dex:2,psy:1,verb:'reaches for'},
+  salamander:{n:'Salamander',hp:10,ac:11,b:3,d:[1,6,0],dex:1,breath:'spits a gout of flame',bdmg:'Flame scorches',verb:'bites'},
+  ifrit:{n:'Ifrit',hp:10,ac:12,b:3,d:[1,4,1],dex:1,breath:'bursts into choking smoke and embers',bdmg:'Embers sear',verb:'strikes'},
+  undine:{n:'Undine',hp:9,ac:10,b:2,d:[1,4,1],dex:1,breath:'hurls a wave of scalding water',bdmg:'Boiling water hits',verb:'grabs at'},
+  tsuku:{n:'Tsukumogami',hp:40,ac:12,b:5,d:[1,8,3],dex:1,stick:1,verb:'lashes its tongue at'},
+  fafnir:{n:'Fáfnir',hp:45,ac:15,b:4,d:[2,6,2],dex:0,fire:1,boss:1}
 };
+// older saved games used these keys
+Object.assign(FOES,{kobold:FOES.knocker,shade:FOES.eidolon,mephit:FOES.undine,mimic:FOES.tsuku,wyrm:FOES.fafnir});
 const STORY=[
-  {name:'The Kobold Gate',read:'A rope bridge sways over a dark chasm. On the far ledge, four kobolds raise their spears and shriek a warning.',steps:[
+  {name:'The Redcap Bridge',read:'A rope bridge sways over a dark chasm. On the far ledge waits a band of fae goblins: a Redcap in a blood-soaked hat, a hulking Boggart, a lamp-eyed Knocker from the deep mines, and a Spriggan of root and stone.',steps:[
     {t:'trap',text:'Someone has to cross first, and the third plank looks rotten. Who goes?',save:'DEX',dc:12,dmg:[1,6,0],fail:'The plank snaps. You catch the ropes, but slam into them hard.',ok:'You spot the rotten plank and step over it.'},
-    {t:'fight',text:'The kobolds charge, spears first. They fight dirty when they gang up.',foes:['kobold','kobold','kobold','kobold']},
-    {t:'loot',text:'One kobold carried a Potion of Healing (heals 2d4+2). Either of you can use it as an action.',potion:1},
+    {t:'fight',text:'The fae band charges across the ledge. They fight dirty when they gang up on one of you.',foes:['redcap','boggart','knocker','spriggan']},
+    {t:'loot',text:'The Redcap carried a Potion of Healing (heals 2d4+2). Either of you can use it as an action.',potion:1},
     {t:'rest'}]},
   {name:'The Hall of Mirrors',read:'Cracked mirrors line a long hall. Your reflections move a half-second after you do.',steps:[
     {t:'hazard',text:'Your reflections twist into your worst fears. Each of you makes a WIS save.',save:'WIS',dc:12,dmg:[1,6,0],fail:'The glass shows you something you can\'t unsee.',ok:'You look away in time.'},
-    {t:'fight',text:'The first mirror cracks, and two shades step out of the glass. Their touch drags fear back in.',foes:['shade','shade']},
+    {t:'fight',text:'The first mirror cracks. Your own Doppelgänger steps out of the glass, and behind it an Eidolon, a pale phantom of everything you fear.',foes:['doppel','eidolon']},
     {t:'search',text:'Only one mirror shows no reflection: the way out. Who searches?',dc:13,dmg:[1,4,0]},
     {t:'rest'}]},
   {name:'The Steam Vents',read:'An old dwarven forge, half flooded. Scalding steam hisses from cracks in the floor.',steps:[
-    {t:'fight',text:'Three steam mephits rise giggling from the vents. Every round, the vents erupt.',foes:['mephit','mephit','mephit'],vents:1},
+    {t:'fight',text:'Three elementals rise from the vents: a Salamander wreathed in flame, an Ifrit of smoke and embers, and an Undine of scalding water. Every round, the vents erupt.',foes:['salamander','ifrit','undine'],vents:1},
     {t:'loot',text:'Behind the forge is a cool Healing Spring. Drinking from it restores 1 layer for each of you.',spring:1},
     {t:'rest'}]},
   {name:'The Living Chest',read:'An iron-bound chest sits alone on a pedestal, its lock carved with words. Something inside shifts.',steps:[
     {t:'riddle',text:'The lock reads: "The more of me you take, the more you leave behind." What is it?',opts:['Footsteps','Time','Memories'],ans:0},
-    {t:'fight',text:'The chest splits open into teeth and a sticky tongue. It was a Mimic all along.',foes:['mimic'],ifWrong:1},
+    {t:'fight',text:'The chest splits open into teeth and a sticky tongue. It is a Tsukumogami: an old object that woke up hungry after a hundred years.',foes:['tsuku'],ifWrong:1},
     {t:'loot',text:'Inside: a second Potion of Healing and the Ember Cloak, which halves dragon fire. Who wears the cloak?',potion:1,cloak:1},
     {t:'rest'}]},
-  {name:'The Ember Wyrm',read:'Gold piles to the ceiling. A red-scaled dragon uncoils from the hoard, smoke curling from its jaws.',steps:[
-    {t:'fight',text:'The Ember Wyrm rises. Each round the hoard shifts under your feet, and its fire breath can come at any time.',foes:['wyrm'],lair:1},
+  {name:'Fáfnir\'s Hoard',read:'Gold piles to the ceiling. Fáfnir, the dragon who killed for this treasure, uncoils from the hoard, smoke curling from his jaws.',steps:[
+    {t:'fight',text:'Fáfnir rises. Each round the hoard shifts under your feet, and his fire breath can come at any time.',foes:['fafnir'],lair:1},
     {t:'win'}]}
 ];
 let ADV=null,DRIVING=false,LAST={nat:null};
@@ -679,7 +687,7 @@ function enterStep(A){
     roundStart(A);skipDead(A);
   }
   if(st.t==='hazard')A.need=[0,1].filter(alive);
-  if(st.t==='win'){A.done=1;addLog(A,'The Ember Wyrm falls. The hoard is yours.')}
+  if(st.t==='win'){A.done=1;addLog(A,'Fáfnir falls. The hoard is yours.')}
 }
 function nextStep(A){
   A.st++;
@@ -739,13 +747,13 @@ async function driveFoes(){
 function pickTarget(A,f){
   const up=[0,1].filter(alive);
   if(up.length===1)return up[0];
-  if(f.k==='kobold'&&A.fx.focus>=0&&alive(A.fx.focus))return A.fx.focus;
-  if(f.k==='wyrm'&&A.fx.healer>=0&&alive(A.fx.healer))return A.fx.healer;
+  if(FOES[f.k].pack&&A.fx.focus>=0&&alive(A.fx.focus))return A.fx.focus;
+  if(FOES[f.k].boss&&A.fx.healer>=0&&alive(A.fx.healer))return A.fx.healer;
   return up.sort((a,b)=>S.heroes[a].hp-S.heroes[b].hp)[0];
 }
 function foeAttack(A,f,i,dice,label){
   const F=FOES[f.k];let a=roll(1,20);
-  if(F.pack&&A.foes.filter(x=>x.k==='kobold'&&x.hp>0).length>1)a=Math.max(a,roll(1,20));
+  if(F.pack&&A.foes.filter(x=>FOES[x.k]?.pack&&x.hp>0).length>1)a=Math.max(a,roll(1,20));
   const tot=a+F.b,ac=HS[i].ac,nm=S.heroes[i].name;
   if(a===1||(a!==20&&tot<ac)){addLog(A,`${f.n} ${label} ${nm} and misses (${tot} vs AC ${ac}).`);return false}
   const d=roll(dice[0]*(a===20?2:1),dice[1])+dice[2];
@@ -755,19 +763,19 @@ function foeAttack(A,f,i,dice,label){
 function foeAct(A,j){
   const f=A.foes[j],F=FOES[f.k];if(!f||f.hp<=0)return;
   const up=[0,1].filter(alive);if(!up.length)return;
-  if(F.breath&&!A.fx.breathed[j]&&up.length===2){A.fx.breathed[j]=1;addLog(A,`${f.n} exhales a cloud of scalding steam.`);up.forEach(i=>autoSave(A,i,'DEX',10,[2,4,0],'Steam hits',true));return}
+  if(F.breath&&!A.fx.breathed[j]&&up.length===2){A.fx.breathed[j]=1;addLog(A,`${f.n} ${F.breath}.`);up.forEach(i=>autoSave(A,i,'DEX',10,[2,4,0],F.bdmg||'Steam hits',true));return}
   if(F.fire){
     if(!A.fx.ready&&A.round>1&&roll(1,6)===6)A.fx.ready=1;
-    if(A.fx.ready){A.fx.ready=0;addLog(A,'The Ember Wyrm rears back and breathes fire.');up.forEach(i=>autoSave(A,i,'DEX',13,[3,6,0],'Dragon fire engulfs',true,A.cloak===i?0.5:1));return}
+    if(A.fx.ready){A.fx.ready=0;addLog(A,`${f.n} rears back and breathes fire.`);up.forEach(i=>autoSave(A,i,'DEX',13,[3,6,0],'Dragon fire engulfs',true,A.cloak===i?0.5:1));return}
     const i=pickTarget(A,f);
     if(up.length===2&&Math.random()<0.5){up.forEach(t=>foeAttack(A,f,t,[1,6,3],'claws at'));return}
     foeAttack(A,f,i,F.d,'bites');return;
   }
   const i=pickTarget(A,f);
   if(F.pack)A.fx.focus=i;
-  const hit=foeAttack(A,f,i,F.d,F.stick?'lashes its tongue at':F.psy?'reaches for':'attacks');
+  const hit=foeAttack(A,f,i,F.d,F.verb||'attacks');
   if(hit&&F.psy&&alive(i)){autoSave(A,i,'WIS',12,[1,6,0],'Fear grips')}
-  if(hit&&F.stick&&alive(i)){A.fx.stuck[i]=1;addLog(A,`${S.heroes[i].name} is stuck to the Mimic. Attacks have disadvantage until they break free.`)}
+  if(hit&&F.stick&&alive(i)){A.fx.stuck[i]=1;addLog(A,`${S.heroes[i].name} is stuck to the ${f.n}. Attacks have disadvantage until they break free.`)}
 }
 
 /* hero actions */
@@ -861,7 +869,7 @@ async function gm(b){
   if(g==='cureT'){close();if(!spend(i,2))return;await act(async A=>{await heroHeal(A,i,t,'Cure Wounds',[1,8,6]);endTurn(A)});return}
   if(g==='wordT'){close();if(!spend(i,2))return;await act(async A=>{await heroHeal(A,i,t,'Healing Word',[1,4,5]);A.fx.used.bonus=1});return}
   if(g==='potionT'){close();await act(async A=>{if(A.potions<1)return;A.potions--;await heroHeal(A,i,t,'Potion of Healing',[2,4,2]);if(inFight())endTurn(A)});return}
-  if(g==='free'){const tot=await heroRoll(`${S.heroes[i].name} breaks free`,HS[i].sv.STR,13);await act(A=>{if(tot>=13){A.fx.stuck[i]=0;addLog(A,`${S.heroes[i].name} tears free of the Mimic (${tot}).`)}else addLog(A,`${S.heroes[i].name} is still stuck (${tot}).`);endTurn(A)});return}
+  if(g==='free'){const tot=await heroRoll(`${S.heroes[i].name} breaks free`,HS[i].sv.STR,13);await act(A=>{if(tot>=13){A.fx.stuck[i]=0;addLog(A,`${S.heroes[i].name} tears free of the Tsukumogami (${tot}).`)}else addLog(A,`${S.heroes[i].name} is still stuck (${tot}).`);endTurn(A)});return}
   if(g==='kiss'){const d=1-i;S.heroes[d].kiss=true;const v=i===1?12:6;setHP(d,v,`revived by ${S.heroes[i].name}'s Kiss of Life`);await act(A=>{addLog(A,`${S.heroes[i].name}'s Kiss of Life brings ${S.heroes[d].name} back.`);endTurn(A)});return}
   if(g==='recharge'){RECHARGE_TURN=i;recharge(i);return}
   if(g==='drink'){drinkModal(i,true);return}
@@ -882,7 +890,7 @@ function renderStory(){
   const A=ADV,st=stepOf(A),sc=STORY[Math.min(A.sc,STORY.length-1)];
   const me=ME();
   let body='',acts='';
-  if(A.done||!st){body=`<p class="read">${esc(st?.text||'')}</p><p>You beat the Ember Wyrm and the vault is yours. Each of you draws a 3-flame reward card your partner wrote for you.</p>`;acts=(online()?`<button class="hot" data-gm="reward" data-i="${me}">Draw my reward card</button>`:[0,1].map(k=>`<button class="hot" data-gm="reward" data-i="${k}">${esc(S.heroes[k].name)}'s reward</button>`).join(''))+`<button data-gm="restart">Play again</button>`}
+  if(A.done||!st){body=`<p class="read">${esc(st?.text||'')}</p><p>You beat Fáfnir and the hoard is yours. Each of you draws a 3-flame reward card your partner wrote for you.</p>`;acts=(online()?`<button class="hot" data-gm="reward" data-i="${me}">Draw my reward card</button>`:[0,1].map(k=>`<button class="hot" data-gm="reward" data-i="${k}">${esc(S.heroes[k].name)}'s reward</button>`).join(''))+`<button data-gm="restart">Play again</button>`}
   else if(st.t==='fight'){
     const foes=A.foes.map((f,j)=>`<div class="foe${f.hp<=0?' dead':''}${foeTurn(A)===j?' now':''}"><span>${esc(f.n)}</span><div class="bar"><i style="width:${Math.round(f.hp/f.max*100)}%"></i></div><b>${f.hp}/${f.max}</b></div>`).join('');
     body=`<p>${esc(st.text)}</p><div class="foes">${foes}</div>`;
@@ -1154,17 +1162,17 @@ function drawTable(){
   });
   const foeShow=fight||(A&&st?.t==='fight'&&!A.cleared);
   if(foeShow)A.foes.forEach((f,j)=>{
-    const p=sp.f[j]||[0,0],big=f.k==='wyrm',rad=big?150:f.k==='mimic'?80:46,dead=f.hp<=0;
+    const p=sp.f[j]||[0,0],big=!!FOES[f.k]?.boss,rad=big?150:FOES[f.k]?.stick?80:46,dead=f.hp<=0;
     const hit=(TS.prev['f'+j]??f.hp)>f.hp;TS.prev['f'+j]=f.hp;
     tok+=`<g class="tok${hit?' hit':''}" opacity="${dead?.25:1}">
       <ellipse cx="${p[0]}" cy="${p[1]+rad+10}" rx="${rad}" ry="${rad/3.5}" fill="#000" opacity=".5"/>
       ${fj===j?`<circle cx="${p[0]}" cy="${p[1]}" r="${rad+30}" fill="none" stroke="#ff4a3a" stroke-width="7" class="glow"/>`:''}
       ${tokenRing(p[0],p[1],rad+12,f.hp/f.max,'#ff3b2f')}<circle cx="${p[0]}" cy="${p[1]}" r="${rad}" fill="${big?'#7a1410':'#3a1424'}" stroke="#ff8a6a" stroke-width="5"/>
-      <text x="${p[0]}" y="${p[1]+(big?30:12)}" class="tini" style="font-size:${big?84:32}px">${dead?'✕':esc(f.n.split(' ').map(w=>w[0]).join('').slice(0,2))}</text>
+      <text x="${p[0]}" y="${p[1]+(big?30:12)}" class="tini" style="font-size:${big?84:32}px">${dead?'✕':esc(f.n.slice(0,big?1:2))}</text>
       <text x="${p[0]}" y="${p[1]+rad+60}" class="tname">${esc(f.n)} ${f.hp}/${f.max}</text></g>`;
   });
   else if(sc===3&&!(A&&A.sc>3))tok+=chest(3230,1830,1.1,false);
-  else if(sc===4&&!(A&&A.done))tok+=`<circle cx="1450" cy="1720" r="150" fill="#7a1410" stroke="#ff8a6a" stroke-width="5" opacity=".85"/><text x="1450" y="1750" class="tini" style="font-size:84px">EW</text>`;
+  else if(sc===4&&!(A&&A.done))tok+=`<circle cx="1450" cy="1720" r="150" fill="#7a1410" stroke="#ff8a6a" stroke-width="5" opacity=".85"/><text x="1450" y="1750" class="tini" style="font-size:84px">F</text>`;
   svg.querySelector('#toks').innerHTML=tok;
   if(sc!==LAST_SC){camTo(ROOMS[sc].cam,LAST_SC>=0);LAST_SC=sc}
   const turn=fight?(ht>=0?`${TS.heroes[ht].name}'s turn`:`${A.foes[fj]?.n||'Enemy'} acts`):A?.done?'Victory':'';
@@ -1235,7 +1243,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.13.1';
+const APPV='1.14.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
