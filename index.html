@@ -157,6 +157,8 @@ button.small{min-height:36px;padding:4px 10px;font-size:13px}
 .glog li:first-child{color:var(--ink)}
 .modal p{margin:8px 0}
 textarea{width:100%;resize:vertical}
+.narr{font-family:Cinzel,Georgia,serif;font-size:18px;line-height:1.45;color:#f3d9b0;background:#1d070c;border:1px solid #7a3a2a;border-radius:12px;padding:12px 14px}
+.tnarr{font-family:Cinzel,Georgia,serif;font-size:clamp(17px,1.4vw,24px);line-height:1.4;color:#f3d9b0}
 .fix{margin-top:8px}.fix summary{min-height:32px;cursor:pointer}
 body.gm #prevScene,body.gm #nextScene{display:none}
 .tablemode>header,.tablemode>main{display:none}
@@ -619,9 +621,28 @@ function normA(v){
   ['ps','stuck','skip','used'].forEach(k=>A.fx[k]=A.fx[k]||{});
   return A;
 }
-function addLog(A,m){A.log.unshift(m);A.log=A.log.slice(0,8)}
+function addLog(A,m){A.log.unshift(m);A.log=A.log.slice(0,8);A.ln=(A.ln||0)+1}
+const NARR_URL='https://strip-dungeon-narrator.natekarasevich.workers.dev';
+let NARR_WARNED=false;
+async function narrate(events,ln,sc){
+  try{
+    const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),9000);
+    const r=await fetch(NARR_URL,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
+      body:JSON.stringify({events,heroes:S.heroes.map(h=>h.name),scene:STORY[Math.min(sc,4)].name,setting:STORY[Math.min(sc,4)].read})});
+    clearTimeout(tm);
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.text)throw new Error(d.error||('status '+r.status));
+    if(!ADV||(ADV.narr?.ln||0)>ln)return;
+    const n={text:String(d.text).slice(0,600),ln};
+    ADV.narr=n;
+    if(R)R.ref.child('adv/narr').set(n).catch(()=>{});else{S.adv=ADV;save()}
+    renderStory();
+  }catch(e){console.warn('narration',e);if(!NARR_WARNED){NARR_WARNED=true;banner('AI narration is unavailable right now. Using the built-in text.')}}
+}
 function commitAdv(A){
+  const prevLn=ADV?.ln||0;
   A.seq=(A.seq||0)+1;A.t=Date.now();ADV=A;
+  if(S.ai!==false&&(A.ln||0)>prevLn)narrate(A.log.slice(0,Math.min(A.ln-prevLn,8)).reverse(),A.ln,A.sc);
   if(R)R.ref.child('adv').set(JSON.parse(JSON.stringify(A))).catch(fbErr);
   else S.adv=A;
   save();renderStory();renderSheets();
@@ -896,6 +917,7 @@ function renderStory(){
   el.innerHTML=`<div class="story">
     <div class="sthead"><h2>Scene ${Math.min(A.sc,4)+1}: ${esc(sc.name)}</h2><div class="row"><button class="small" data-gm="restart">Restart</button><button class="small" data-gm="stop">Game master off</button></div></div>
     ${A.st===0&&!A.done?`<p class="read">${esc(sc.read)}</p>`:''}${body}
+    ${A.narr?.text&&S.ai!==false?`<p class="narr">${esc(A.narr.text)}</p>`:''}
     <div class="row gmrow">${acts}</div>
     <ol class="glog">${A.log.map(m=>`<li>${esc(m)}</li>`).join('')}</ol>
   </div>`;
@@ -988,6 +1010,7 @@ function drawTable(){
     ${turn?`<p class="tturn">${esc(turn)}${fight?` · round ${A.round}`:''}</p>`:''}
     <div class="thero">${TS.heroes.map((h,i)=>`<div><b>${esc(h.name)}</b><span>${'●'.repeat(layers(h.hp))}${'○'.repeat(5-layers(h.hp))}</span><small>${h.mana}/${h.max} mana</small></div>`).join('')}</div>
     <p class="tread">${esc(A?(A.st===0?STORY[sc].read:(st?.text||'')):STORY[sc].read)}</p>
+    ${A?.narr?.text?`<p class="tnarr">${esc(A.narr.text)}</p>`:''}
     <ol class="tlog">${(A?.log||[]).slice(0,6).map(m=>`<li>${esc(m)}</li>`).join('')}</ol>`;
 }
 function showFixedRoll(r){
@@ -1048,12 +1071,13 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save()});
-const APPV='1.7.0';
+const APPV='1.8.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
   <button data-mx="dice">Dice: ${S.mode==='own'?'we roll our own':'the app rolls'}<span>Switch how rolls work</span></button>
   <button class="cool" data-mx="fb">Send feedback<span>Tell Nate what worked and what broke</span></button>
   <button data-mx="share">Share the app<span>Send the link to another couple</span></button>
+  <button data-mx="ai">AI narration: ${S.ai===false?'off':'on'}<span>Story told by AI on top of the game master</span></button>
   <button data-mx="table">Table view<span>Use this screen as the map for a game in progress</span></button>
 </div><p class="note">Version ${APPV}</p><div class="row"><button data-act="close">Close</button></div>`)}
 function howTo(){modal(`<h2>How to play</h2>
@@ -1101,7 +1125,7 @@ function welcome(then){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mx]');if(!b)return;const m=b.dataset.mx;
   if(m==='how'){if(!S.ok18){howTo();$('layer').querySelector('[data-act=close]').onclick=e2=>{e2.stopPropagation();welcome(startFlow)}}else howTo()}
-  else if(m==='dice')pickMode();else if(m==='table'){modal(`<h2>Table view</h2><p class="note">Turns this screen into the shared map. Enter the room's invite code.</p><form id="tvF" class="row"><input id="tvC" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="flex:1 1 180px"><button class="hot" type="submit">Open map</button></form><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);$('tvF').onsubmit=e2=>{e2.preventDefault();const c=normCode($('tvC').value);if(!c){banner('Codes look like K7QM-2XPA-9RTD.');return}location.hash='#table='+c}}else if(m==='fb')feedback();else if(m==='share'){close();shareApp()}});
+  else if(m==='ai'){S.ai=S.ai===false;save();menu();renderStory()}else if(m==='dice')pickMode();else if(m==='table'){modal(`<h2>Table view</h2><p class="note">Turns this screen into the shared map. Enter the room's invite code.</p><form id="tvF" class="row"><input id="tvC" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="flex:1 1 180px"><button class="hot" type="submit">Open map</button></form><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);$('tvF').onsubmit=e2=>{e2.preventDefault();const c=normCode($('tvC').value);if(!c){banner('Codes look like K7QM-2XPA-9RTD.');return}location.hash='#table='+c}}else if(m==='fb')feedback();else if(m==='share'){close();shareApp()}});
 $('menuBtn').onclick=menu;
 $('onlineBtn').onclick=()=>onlineModal();
 addEventListener('hashchange',checkInvite);

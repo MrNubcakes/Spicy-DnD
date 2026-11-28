@@ -29,3 +29,8 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
   `mapArt(scene)` SVG per scene, `SPOTS` token positions, narration and hero status in a side panel.
   Phones broadcast each roll to `rooms/<id>/roll` and the table replays it big. The table does not
   claim a hero or write presence.
+- AI narration: Cloudflare Worker `worker/narrator.js` deployed by hand at
+  https://strip-dungeon-narrator.natekarasevich.workers.dev (secret `ANTHROPIC_API_KEY`, model
+  claude-haiku-5-5, only accepts the github.io origin). The phone that commits new log lines posts
+  them to the worker and stores the reply in `adv/narr`. Narration is decoration only; the engine
+  decides outcomes. Menu toggle `S.ai`. Never send card text to the worker.
