@@ -26,7 +26,9 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
   Feedback is pushed to `feedback/<id>` (write-only rule; Nate reads it in the Firebase console).
   Bump `APPV` in index.html together with `VERSION` in sw.js.
 - Table view: `#table=<invite code>` turns a browser (TV, tablet, laptop) into a read-only map:
-  `mapArt(scene)` SVG per scene, `SPOTS` token positions, narration and hero status in a side panel.
+  one connected dungeon (`buildDungeon()`, 4000x2400 world) with fog of war: rooms past the current
+  scene are hidden, earlier rooms dimmed, and the camera pans to `ROOMS[scene].cam`. Tokens sit at
+  `SPOTS2`. Narration and hero status in a side panel. (`mapArt`/`SPOTS` are the old per-scene maps, unused.)
   Phones broadcast each roll to `rooms/<id>/roll` and the table replays it big. The table does not
   claim a hero or write presence.
 - AI narration: Cloudflare Worker `worker/narrator.js` deployed by hand at

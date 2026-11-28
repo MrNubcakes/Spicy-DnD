@@ -998,41 +998,175 @@ let TS={heroes:freshHeroes(),adv:null,scene:0,prev:{}};
 function tokenRing(cx,cy,rad,frac,color){
   const c=2*Math.PI*rad;return `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="10"/><circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="${color}" stroke-width="10" stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`;
 }
+/* ---------- connected dungeon map (table view) ---------- */
+const WORLD={w:4000,h:2400};
+const ROOMS=[
+  {cam:[40,230,1180,1150]},
+  {cam:[1150,300,1500,700]},
+  {cam:[2560,130,1380,1100]},
+  {cam:[2680,1300,1060,1060]},
+  {cam:[250,1180,2450,1180]}
+];
+const SPOTS2=[
+  {h:[[300,680],[300,920]],f:[[900,600],[1010,780],[900,990],[1030,1130]]},
+  {h:[[1440,540],[1440,790]],f:[[1950,520],[2150,800]]},
+  {h:[[2880,560],[2880,800]],f:[[3180,460],[3420,740],[3640,520]]},
+  {h:[[3100,1560],[3360,1560]],f:[[3230,1850]]},
+  {h:[[2360,1690],[2360,1940]],f:[[1450,1720]]}
+];
+function rng(seed){let x=seed;return()=>(x=x*16807%2147483647)/2147483647}
+let DUNGEON_SVG=null;
+function stoneFloor(id,base,dark,light,seed,size=90){
+  const r=rng(seed);let s='';const W2=size*3,H2=size*3;
+  for(let y=0;y<H2;y+=size*0.75){const off=r()*size;for(let x=-size;x<W2+size;x+=size*(0.8+r()*0.5)){const w=size*(0.7+r()*0.5),h=size*0.75-3;const c=r()<.5?base:r()<.5?dark:light;s+=`<rect x="${(x+off)%W2}" y="${y+1.5}" width="${w-3}" height="${h}" rx="10" fill="${c}"/>`}}
+  return `<pattern id="${id}" width="${W2}" height="${H2}" patternUnits="userSpaceOnUse"><rect width="${W2}" height="${H2}" fill="#191310"/>${s}</pattern>`;
+}
+function torch(x,y,rad=260){return `<circle cx="${x}" cy="${y}" r="${rad}" fill="url(#glow)"/><rect x="${x-7}" y="${y-4}" width="14" height="34" rx="3" fill="#4a2e14"/><path d="M${x} ${y-40} q24 26 0 42 q-24 -16 0 -42z" fill="#ffb347"/><path d="M${x} ${y-26} q11 14 0 24 q-11 -9 0 -24z" fill="#fff1b8"/>`}
+function coinPile(cx,cy,rx,ry,n,seed){
+  const r=rng(seed);const cs=[];
+  for(let i=0;i<n;i++){const a=r()*Math.PI*2,d=Math.sqrt(r());const x=cx+Math.cos(a)*rx*d,y=cy+Math.sin(a)*ry*d-(1-d)*ry*0.9;cs.push([x,y,r()])}
+  cs.sort((p,q)=>p[1]-q[1]);
+  return cs.map(([x,y,t])=>t<.12?`<ellipse cx="${x}" cy="${y}" rx="7" ry="15" fill="#e8b64a" stroke="#6b4a12" stroke-width="2.5"/>`:`<ellipse cx="${x}" cy="${y}" rx="15" ry="7" fill="${t<.6?'#f2c35a':'#d9a23a'}" stroke="#6b4a12" stroke-width="2.5"/><ellipse cx="${x-3}" cy="${y-2}" rx="6" ry="2" fill="#fff0b0" opacity=".7"/>`).join('');
+}
+function chest(x,y,s=1,open=false){
+  return `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-60" y="-10" width="120" height="70" rx="8" fill="#6a3f1c" stroke="#2a160c" stroke-width="5"/>
+  ${open?`<path d="M-60 -10 L-50 -70 L50 -70 L60 -10Z" fill="#5a3416" stroke="#2a160c" stroke-width="5"/>${coinPile(0,-14,44,12,18,x*7+y)}`:`<path d="M-60 -10 Q0 -60 60 -10Z" fill="#7a4a22" stroke="#2a160c" stroke-width="5"/>`}
+  <rect x="-62" y="12" width="124" height="10" fill="#c9a464"/><rect x="-10" y="4" width="20" height="24" rx="3" fill="#e9c98a" stroke="#6b4a12" stroke-width="3"/></g>`;
+}
+function gem(x,y,c){return `<path d="M${x} ${y-14} l12 10 l-12 16 l-12 -16z" fill="${c}" stroke="#111" stroke-width="2"/><path d="M${x-4} ${y-6} l4 -4 l4 4z" fill="#fff" opacity=".6"/>`}
+function buildDungeon(){
+  const r=rng(42);
+  const defs=`<defs>
+    ${stoneFloor('fl1','#3a302a','#332a24','#40352e',11,130)}
+    ${stoneFloor('fl3','#35302d','#2f2a27','#3b3532',33,110)}
+    <pattern id="fl5" width="420" height="420" patternUnits="userSpaceOnUse"><rect width="420" height="420" fill="#1c1513"/>${(()=>{const q=rng(77);let o='';for(let i=0;i<34;i++){const x=q()*420,y=q()*420,rx=30+q()*60,ry=20+q()*40;o+=`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${q()*180} ${x} ${y})" fill="${q()<.5?'#2a201c':'#241b18'}"/>`}for(let i=0;i<8;i++){const x=q()*420,y=q()*420;o+=`<path d="M${x} ${y} l${30+q()*40} ${q()*30-15} l${20+q()*30} ${q()*40-20}" stroke="#120d0b" stroke-width="4" fill="none"/>`}return o})()}</pattern>
+    <pattern id="grit" width="200" height="200" patternUnits="userSpaceOnUse">${(()=>{const q=rng(5);let o='';for(let i=0;i<60;i++)o+=`<circle cx="${q()*200}" cy="${q()*200}" r="${1+q()*2.5}" fill="${q()<.5?'#000':'#8a7a6a'}" opacity="${.15+q()*.25}"/>`;for(let i=0;i<4;i++){const x=q()*200,y=q()*200;o+=`<path d="M${x} ${y} l${10+q()*20} ${q()*16-8} l${8+q()*14} ${q()*20-10}" stroke="#000" stroke-width="2" opacity=".35" fill="none"/>`}return o})()}</pattern>
+    <pattern id="marble" width="140" height="140" patternUnits="userSpaceOnUse"><rect width="140" height="140" fill="#2a2230"/><rect width="70" height="70" fill="#3a3044"/><rect x="70" y="70" width="70" height="70" fill="#3a3044"/><path d="M0 0 L140 140 M140 0 L0 140" stroke="#4a3e55" stroke-width="2" opacity=".5"/></pattern>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffb347" stop-opacity=".42"/><stop offset=".5" stop-color="#ff8a3c" stop-opacity=".14"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="blueglow"><stop offset="0" stop-color="#7fd6ff" stop-opacity=".45"/><stop offset="1" stop-color="#7fd6ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="chasm" x1="0" x2="1"><stop offset="0" stop-color="#1a0f0b"/><stop offset=".25" stop-color="#050203"/><stop offset=".75" stop-color="#050203"/><stop offset="1" stop-color="#1a0f0b"/></linearGradient>
+    <linearGradient id="mirror" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9dbe6"/><stop offset=".5" stop-color="#6f8796"/><stop offset="1" stop-color="#3b4b58"/></linearGradient>
+    <radialGradient id="water"><stop offset="0" stop-color="#5fc3e4"/><stop offset="1" stop-color="#1b5a73"/></radialGradient>
+    <radialGradient id="forge"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#ff7a2e"/><stop offset="1" stop-color="#7a1e08"/></radialGradient>
+    <radialGradient id="vign"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  </defs>`;
+  const wall=(d,fill)=>`<path d="${d}" fill="#0b0706" stroke="#0b0706" stroke-width="60" stroke-linejoin="round"/><path d="${d}" fill="${fill}"/><path d="${d}" fill="url(#grit)"/><path d="${d}" fill="none" stroke="#4a3e36" stroke-width="14" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#000" stroke-width="26" stroke-linejoin="round" opacity=".35" transform="translate(0 8)"/>`;
+  // corridors (drawn under rooms)
+  const cor=[
+    {i:1,d:'M1080 760 H1340 V860 H1080Z'},
+    {i:2,d:'M2500 590 H2740 V690 H2500Z'},
+    {i:3,d:'M3170 1140 H3290 V1420 H3170Z'},
+    {i:4,d:'M2560 1780 H2800 V1880 H2560Z'}
+  ];
+  const corrs=cor.map(c=>`<g class="cor" data-r="${c.i}">${wall(c.d,'url(#fl1)')}</g>`).join('');
+  // ROOM 1: Kobold Gate
+  let planks='';for(let k=0;k<9;k++){const x=578+k*22;planks+=`<rect x="${x}" y="772" width="18" height="76" rx="3" fill="${k===2?'#4a2410':'#8a5a33'}" stroke="#2a160c" stroke-width="3"/>`}
+  const tents=[[960,430],[1010,1210]].map(([x,y])=>`<path d="M${x-60} ${y+40} L${x} ${y-50} L${x+60} ${y+40}Z" fill="#6a3a22" stroke="#2a160c" stroke-width="5"/><path d="M${x} ${y-50} L${x} ${y+40}" stroke="#2a160c" stroke-width="4"/>`).join('');
+  const r1=`<g class="room" data-r="0">${wall('M120 330 L1090 310 L1110 1290 L140 1310Z','url(#fl1)')}
+    <path d="M560 330 Q520 560 575 760 Q610 960 560 1300 L790 1300 Q740 1000 770 800 Q810 560 760 330Z" fill="url(#chasm)"/>
+    <path d="M560 330 Q520 560 575 760 Q610 960 560 1300" fill="none" stroke="#2a1c15" stroke-width="16"/><path d="M760 330 Q810 560 770 800 Q740 1000 790 1300" fill="none" stroke="#2a1c15" stroke-width="16"/>
+    <line x1="555" y1="770" x2="790" y2="770" stroke="#c9a464" stroke-width="7"/><line x1="555" y1="850" x2="790" y2="850" stroke="#c9a464" stroke-width="7"/>${planks}
+    ${[[548,758],[548,840],[792,758],[792,840]].map(([x,y])=>`<rect x="${x-9}" y="${y}" width="18" height="30" fill="#4a2e14"/>`).join('')}
+    <g>${[0,1,2,3,4].map(k=>`<rect x="140" y="${700+k*36}" width="${70-k*12}" height="30" fill="#5a4a40" stroke="#2a201a" stroke-width="3"/>`).join('')}</g>
+    ${tents}<circle cx="980" cy="840" r="34" fill="#2a160c"/><path d="M968 846 q12 -40 24 0z" fill="#ff8a3c"/>
+    ${[[1000,560],[1040,620]].map(([x,y])=>`<rect x="${x-26}" y="${y-26}" width="52" height="52" fill="#7a5030" stroke="#2a160c" stroke-width="4"/><path d="M${x-26} ${y-26} l52 52 M${x+26} ${y-26} l-52 52" stroke="#2a160c" stroke-width="3"/>`).join('')}
+    ${torch(300,360)}${torch(1050,360)}${torch(300,1260)}${torch(1050,1260)}
+  </g>`;
+  // ROOM 2: Hall of Mirrors
+  let mirrors='';for(let k=0;k<6;k++){const x=1420+k*180;mirrors+=`<rect x="${x}" y="402" width="110" height="34" rx="6" fill="#c9a464"/><rect x="${x+8}" y="408" width="94" height="22" rx="4" fill="url(#mirror)"/><rect x="${x+40}" y="866" width="110" height="34" rx="6" fill="#c9a464"/><rect x="${x+48}" y="872" width="94" height="22" rx="4" fill="url(#mirror)"/>`}
+  const pillars=[1560,1920,2280].map(x=>`<circle cx="${x}" cy="500" r="30" fill="#5a4e60" stroke="#221a26" stroke-width="6"/><circle cx="${x}" cy="800" r="30" fill="#5a4e60" stroke="#221a26" stroke-width="6"/>`).join('');
+  const r2=`<g class="room" data-r="1">${wall('M1330 400 H2510 V900 H1330Z','url(#marble)')}
+    <rect x="1440" y="610" width="980" height="100" fill="#5a1a22" stroke="#c9a464" stroke-width="6"/><rect x="1460" y="626" width="940" height="68" fill="none" stroke="#c9a464" stroke-width="2"/>
+    ${mirrors}${pillars}<rect x="2470" y="560" width="32" height="160" rx="10" fill="#0b0810" stroke="#e9c98a" stroke-width="8"/>
+    ${torch(1380,450,200)}${torch(1380,850,200)}${torch(2460,450,200)}${torch(2460,850,200)}
+  </g>`;
+  // ROOM 3: Steam Vents forge
+  const vents=[[3100,560],[3360,380],[3560,640],[3300,860],[3020,940]].map(([x,y])=>`<path d="M${x-50} ${y} l22 -10 l18 14 l26 -12 l28 8" stroke="#0d0605" stroke-width="9" fill="none"/><path d="M${x-30} ${y+4} l60 -6" stroke="#ff6a2a" stroke-width="3" opacity=".7"/><g class="steam"><circle cx="${x}" cy="${y-34}" r="30" fill="#ece4dc" opacity=".3"/><circle cx="${x+22}" cy="${y-72}" r="22" fill="#ece4dc" opacity=".22"/></g>`).join('');
+  const barrels=[[3760,1040],[3700,1080],[3780,960]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="34" ry="34" fill="#6a4220" stroke="#2a160c" stroke-width="5"/><circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#3a2a1a" stroke-width="4"/>`).join('');
+  const r3=`<g class="room" data-r="2">${wall('M2740 210 L3850 230 L3840 1150 L2750 1140Z','url(#fl3)')}
+    <path d="M2760 1040 Q3000 980 3300 1060 Q3550 1120 3830 1060 L3830 1140 L2760 1140Z" fill="#1b4a5a" opacity=".85"/>
+    <rect x="2780" y="250" width="300" height="200" rx="16" fill="#1a1210" stroke="#3a2a22" stroke-width="8"/><rect x="2820" y="290" width="220" height="120" rx="12" fill="url(#forge)"/>
+    <circle cx="2930" cy="350" r="260" fill="url(#glow)"/>
+    <path d="M3120 360 h120 l-20 30 h-80z" fill="#3a3a3e" stroke="#111" stroke-width="5"/><rect x="3150" y="390" width="60" height="50" fill="#2a2a2e"/>
+    <ellipse cx="3640" cy="300" rx="150" ry="70" fill="url(#water)" stroke="#9fd6ea" stroke-width="10"/><circle cx="3640" cy="300" r="220" fill="url(#blueglow)"/>
+    ${[...Array(10)].map((_,k)=>{const a=k/10*Math.PI*2;return `<circle cx="${3640+Math.cos(a)*165}" cy="${300+Math.sin(a)*82}" r="16" fill="#6a6460" stroke="#2a2420" stroke-width="3"/>`}).join('')}
+    ${vents}${barrels}${torch(3820,600,220)}
+  </g>`;
+  // ROOM 4: Living Chest chamber
+  const runes=[...Array(12)].map((_,k)=>{const a=k/12*Math.PI*2;return `<text x="${3230+Math.cos(a)*250}" y="${1850+Math.sin(a)*250}" font-size="40" fill="#e9c98a" opacity=".5" text-anchor="middle">${'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ'[k]}</text>`}).join('');
+  const r4=`<g class="room" data-r="3"><circle cx="3230" cy="1840" r="460" fill="url(#fl3)" stroke="#0b0706" stroke-width="44"/><circle cx="3230" cy="1840" r="460" fill="none" stroke="#5a4a40" stroke-width="10"/>
+    <circle cx="3230" cy="1840" r="290" fill="none" stroke="#c9a464" stroke-width="5" opacity=".6"/>${runes}
+    <ellipse cx="3230" cy="1860" rx="130" ry="70" fill="#4a3c44" stroke="#7a6670" stroke-width="8"/>
+    ${[[2900,1530],[3560,1530],[2900,2150],[3560,2150]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="34" fill="#3a2a22" stroke="#111" stroke-width="5"/>${torch(x,y+10,230)}`).join('')}
+  </g>`;
+  // ROOM 5: Ember Wyrm cavern
+  let hoard=coinPile(1500,1680,420,160,520,7)+coinPile(1060,1880,240,100,220,9)+coinPile(1900,1940,260,90,200,13)+coinPile(1250,1440,200,80,160,17);
+  hoard+=chest(1180,1640,1,true)+chest(1840,1720,0.9,true)+chest(1640,1980,0.8,false);
+  const gemC=['#d22b4a','#2b7ad2','#2bd28a','#b42bd2'];for(let k=0;k<26;k++)hoard+=gem(900+r()*1100,1450+r()*600,gemC[k%4]);
+  hoard+=`<g transform="translate(1320 1560) rotate(-35)"><rect x="-6" y="-120" width="12" height="150" fill="#cfd6dc" stroke="#333" stroke-width="3"/><rect x="-40" y="24" width="80" height="12" fill="#c9a464"/><rect x="-7" y="36" width="14" height="40" fill="#5a3a18"/></g>`;
+  hoard+=[[2000,1600],[960,1720]].map(([x,y])=>`<path d="M${x-22} ${y-40} h44 l-8 34 h-28z" fill="#e9c98a" stroke="#6b4a12" stroke-width="4"/><rect x="${x-4}" y="${y-6}" width="8" height="26" fill="#e9c98a"/><rect x="${x-18}" y="${y+18}" width="36" height="8" fill="#e9c98a"/>`).join('');
+  const r5=`<g class="room" data-r="4">${wall('M330 1300 Q900 1180 1600 1260 Q2300 1220 2570 1500 Q2660 1820 2560 2080 Q2200 2320 1400 2290 Q700 2320 420 2120 Q250 1800 330 1300Z','url(#fl5)')}
+    ${[...Array(30)].map(()=>`<circle cx="${400+r()*2100}" cy="${1320+r()*940}" r="${8+r()*26}" fill="#1a1210" opacity=".6"/>`).join('')}
+    <circle cx="1500" cy="1720" r="700" fill="url(#glow)" opacity=".6"/>${hoard}
+    ${[...Array(40)].map(()=>`<circle cx="${400+r()*2100}" cy="${1300+r()*980}" r="${3+r()*4}" fill="#ff7a3c" opacity="${.3+r()*.5}"/>`).join('')}
+    ${torch(2450,1560,220)}${torch(2450,2020,220)}
+  </g>`;
+  return `${defs}<rect width="${WORLD.w}" height="${WORLD.h}" fill="#050203"/>${corrs}${r1}${r2}${r3}${r4}${r5}`;
+}
+let CAM=null,CAMT=null;
+function camTo(box,animate){
+  const pad=60,[x,y,w,h]=box,tgt=[x-pad,y-pad,w+pad*2,h+pad*2];
+  const svg=$('tsvg');if(!svg)return;
+  if(!CAM||!animate){CAM=tgt;svg.setAttribute('viewBox',CAM.join(' '));return}
+  const from=CAM.slice(),t0=performance.now(),dur=2200;cancelAnimationFrame(CAMT);
+  const step=now=>{const k=Math.min(1,(now-t0)/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;CAM=from.map((v,i)=>v+(tgt[i]-v)*e);svg.setAttribute('viewBox',CAM.map(v=>v.toFixed(1)).join(' '));if(k<1)CAMT=requestAnimationFrame(step)};
+  CAMT=requestAnimationFrame(step);
+}
+let LAST_SC=-1;
 function drawTable(){
-  const A=TS.adv,sc=Math.min(A?A.sc:TS.scene,4),sp=SPOTS[sc];
+  const A=TS.adv,sc=Math.min(A?A.sc:TS.scene,4),sp=SPOTS2[sc];
   const st=A?STORY[sc]?.steps[A.st]:null,fight=A&&st?.t==='fight'&&!A.cleared;
   const ht=fight?(A.order[A.ti]||'')[0]==='h'?+(A.order[A.ti]||'')[1]:-1:-1;
   const fj=fight?(A.order[A.ti]||'')[0]==='f'?+(A.order[A.ti]||'').slice(1):-1:-1;
-  let tok='';
+  const svg=$('tsvg');
+  if(!DUNGEON_SVG){DUNGEON_SVG=buildDungeon();svg.innerHTML=`<g id="world">${DUNGEON_SVG}</g><g id="fog"></g><g id="toks"></g>`}
+  svg.querySelectorAll('#world .room,#world .cor').forEach(g=>{const i=+g.dataset.r;g.style.opacity=i===sc?1:i<sc?.4:0;g.style.transition='opacity 1.6s'});
+  svg.querySelector('#fog').innerHTML=`<rect x="${CAM?CAM[0]:0}" y="${CAM?CAM[1]:0}" width="${CAM?CAM[2]:WORLD.w}" height="${CAM?CAM[3]:WORLD.h}" fill="url(#vign)" pointer-events="none"/>`;
+  let tok='';const R0=sc===4?56:48;
   TS.heroes.forEach((h,i)=>{
     const [x,y]=sp.h[i],L=layers(h.hp),col=i===0?'#ff5a36':'#5cc0ff',down=h.hp<=0;
     const hit=(TS.prev['h'+i]??h.hp)>h.hp;TS.prev['h'+i]=h.hp;
-    tok+=`<g class="tok${hit?' hit':''}${ht===i?' turn':''}" opacity="${down?.45:1}">
-      ${ht===i?`<circle cx="${x}" cy="${y}" r="74" fill="none" stroke="#f0c96a" stroke-width="6" class="glow"/>`:''}
-      ${tokenRing(x,y,58,L/5,col)}<circle cx="${x}" cy="${y}" r="48" fill="#1a0509" stroke="${col}" stroke-width="4"/>
+    tok+=`<g class="tok${hit?' hit':''}" opacity="${down?.45:1}">
+      <ellipse cx="${x}" cy="${y+R0+8}" rx="${R0}" ry="14" fill="#000" opacity=".5"/>
+      ${ht===i?`<circle cx="${x}" cy="${y}" r="${R0+28}" fill="none" stroke="#f0c96a" stroke-width="7" class="glow"/>`:''}
+      ${tokenRing(x,y,R0+12,L/5,col)}<circle cx="${x}" cy="${y}" r="${R0}" fill="#1a0509" stroke="${col}" stroke-width="5"/>
       <text x="${x}" y="${y+16}" class="tini">${esc((h.name||'?')[0].toUpperCase())}</text>
-      <text x="${x}" y="${y+100}" class="tname">${esc(h.name)}${down?' · down':''}</text></g>`;
+      <text x="${x}" y="${y+R0+58}" class="tname">${esc(h.name)}${down?' · down':''}</text></g>`;
   });
-  if(fight)A.foes.forEach((f,j)=>{
-    const p=sp.f[j]||[900+j*120,300],big=f.k==='wyrm',rad=big?110:f.k==='mimic'?70:42,dead=f.hp<=0;
+  const foeShow=fight||(A&&st?.t==='fight'&&!A.cleared);
+  if(foeShow)A.foes.forEach((f,j)=>{
+    const p=sp.f[j]||[0,0],big=f.k==='wyrm',rad=big?150:f.k==='mimic'?80:46,dead=f.hp<=0;
     const hit=(TS.prev['f'+j]??f.hp)>f.hp;TS.prev['f'+j]=f.hp;
-    tok+=`<g class="tok${hit?' hit':''}${fj===j?' turn':''}" opacity="${dead?.25:1}">
-      ${fj===j?`<circle cx="${p[0]}" cy="${p[1]}" r="${rad+26}" fill="none" stroke="#ff4a3a" stroke-width="6" class="glow"/>`:''}
-      ${tokenRing(p[0],p[1],rad+10,f.hp/f.max,'#ff3b2f')}<circle cx="${p[0]}" cy="${p[1]}" r="${rad}" fill="${big?'#7a1410':'#3a1424'}" stroke="#ff8a6a" stroke-width="4"/>
-      <text x="${p[0]}" y="${p[1]+(big?24:12)}" class="tini" style="font-size:${big?64:30}px">${dead?'✕':esc(f.n.split(' ').map(w=>w[0]).join('').slice(0,2))}</text>
-      <text x="${p[0]}" y="${p[1]+rad+46}" class="tname">${esc(f.n)} ${f.hp}/${f.max}</text></g>`;
+    tok+=`<g class="tok${hit?' hit':''}" opacity="${dead?.25:1}">
+      <ellipse cx="${p[0]}" cy="${p[1]+rad+10}" rx="${rad}" ry="${rad/3.5}" fill="#000" opacity=".5"/>
+      ${fj===j?`<circle cx="${p[0]}" cy="${p[1]}" r="${rad+30}" fill="none" stroke="#ff4a3a" stroke-width="7" class="glow"/>`:''}
+      ${tokenRing(p[0],p[1],rad+12,f.hp/f.max,'#ff3b2f')}<circle cx="${p[0]}" cy="${p[1]}" r="${rad}" fill="${big?'#7a1410':'#3a1424'}" stroke="#ff8a6a" stroke-width="5"/>
+      <text x="${p[0]}" y="${p[1]+(big?30:12)}" class="tini" style="font-size:${big?84:32}px">${dead?'✕':esc(f.n.split(' ').map(w=>w[0]).join('').slice(0,2))}</text>
+      <text x="${p[0]}" y="${p[1]+rad+60}" class="tname">${esc(f.n)} ${f.hp}/${f.max}</text></g>`;
   });
-  else if(sc===3)tok+=`<rect x="740" y="400" width="120" height="80" rx="10" fill="#6a4320" stroke="#e9c98a" stroke-width="5"/><rect x="740" y="400" width="120" height="24" fill="#8a5a2a"/>`;
-  else if(sc===4&&!(A&&A.done))tok+=`<circle cx="1100" cy="380" r="110" fill="#7a1410" stroke="#ff8a6a" stroke-width="4" opacity=".9"/><text x="1100" y="404" class="tini" style="font-size:64px">EW</text>`;
-  $('tsvg').innerHTML=mapArt(sc)+tok;
+  else if(sc===3&&!(A&&A.sc>3))tok+=chest(3230,1830,1.1,false);
+  else if(sc===4&&!(A&&A.done))tok+=`<circle cx="1450" cy="1720" r="150" fill="#7a1410" stroke="#ff8a6a" stroke-width="5" opacity=".85"/><text x="1450" y="1750" class="tini" style="font-size:84px">EW</text>`;
+  svg.querySelector('#toks').innerHTML=tok;
+  if(sc!==LAST_SC){camTo(ROOMS[sc].cam,LAST_SC>=0);LAST_SC=sc}
   const turn=fight?(ht>=0?`${TS.heroes[ht].name}'s turn`:`${A.foes[fj]?.n||'Enemy'} acts`):A?.done?'Victory':'';
   $('tside').innerHTML=`<h2>Scene ${sc+1}: ${esc(STORY[sc].name)}</h2>
     ${turn?`<p class="tturn">${esc(turn)}${fight?` · round ${A.round}`:''}</p>`:''}
-    <div class="thero">${TS.heroes.map((h,i)=>`<div><b>${esc(h.name)}</b><span>${'●'.repeat(layers(h.hp))}${'○'.repeat(5-layers(h.hp))}</span><small>${h.mana}/${h.max} mana</small></div>`).join('')}</div>
+    <div class="thero">${TS.heroes.map(h=>`<div><b>${esc(h.name)}</b><span>${'●'.repeat(layers(h.hp))}${'○'.repeat(5-layers(h.hp))}</span><small>${h.mana}/${h.max} mana</small></div>`).join('')}</div>
     <p class="tread">${esc(A?(A.st===0?STORY[sc].read:(st?.text||'')):STORY[sc].read)}</p>
     ${A?.narr?.text?`<p class="tnarr">${esc(A.narr.text)}</p>`:''}
     <ol class="tlog">${(A?.log||[]).slice(0,6).map(m=>`<li>${esc(m)}</li>`).join('')}</ol>`;
 }
+
 function showFixedRoll(r){
   $('rollLayer').innerHTML=`<div class="rollv"><div class="rollbox"><div class="rlabel">${esc(r.label||'Roll')}</div>${r.dc?`<div class="rdc">Difficulty Class<b>${r.dc}</b></div>`:''}
   <div class="d20 spin${r.nat===20?' crit':r.nat===1?' fumble':''}">${D20}<div class="num" id="dnum">20</div></div>
@@ -1092,7 +1226,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.11.1';
+const APPV='1.12.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
