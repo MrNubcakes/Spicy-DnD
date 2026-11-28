@@ -48,7 +48,10 @@ Rules:
 - Never change outcomes, numbers, who acted, or who was hit. Mention damage only if it is in the events.
 - Classic fantasy tone, a little wry. Keep it PG-13: no sexual content, no gore, no profanity.
 - Do not mention clothing, layers, cards, forfeits or real-world actions; those belong to the players.
-- Never add new rules, items or enemies. Plain text only, no lists or quotes.`;
+- Never add new rules, items or enemies. Plain text only, no lists or quotes.
+- It is read aloud by a dungeon master voice: write for the ear. Short, punchy sentences with natural rhythm,
+  commas and the occasional ellipsis for dramatic pauses. Spell out numbers as words. No parentheses,
+  abbreviations, dice notation or stat names (say "Wisdom", never "WIS").`;
 
 function cors(origin) {
   const ok = ALLOWED_ORIGINS.includes(origin);

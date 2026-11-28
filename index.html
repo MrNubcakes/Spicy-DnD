@@ -689,10 +689,26 @@ const voiceName=()=>DM_VOICES.some(v=>v[0]===S.voiceName)?S.voiceName:'draco';
 const VSPK={storyteller:{spk:'pluto',rate:0.9}};
 const spk=v=>VSPK[v]?.spk||v;
 const ttsURL=(t,v)=>`${NARR_URL}/speak?v=${encodeURIComponent(spk(v||voiceName()))}&t=${encodeURIComponent(t)}`;
+const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+const nw=n=>NUMW[+n]||n;
+function speakable(text){
+  return String(text)
+    .replace(/\s*\([^)]*\)/g,'')
+    .replace(/\b(\d*)d(\d+)\s*\+\s*(\d+)/gi,(m,a,b,c)=>`${a?nw(a)+' ':''}d ${nw(b)} plus ${nw(c)}`)
+    .replace(/\b(\d*)d(\d+)\b/gi,(m,a,b)=>`${a?nw(a)+' ':''}d ${nw(b)}`)
+    .replace(/\bSTR\b/g,'Strength').replace(/\bDEX\b/g,'Dexterity').replace(/\bCON\b/g,'Constitution')
+    .replace(/\bINT\b/g,'Intelligence').replace(/\bWIS\b/g,'Wisdom').replace(/\bCHA\b/g,'Charisma')
+    .replace(/\bAC\b/g,'armor class').replace(/\bHP\b/g,'health')
+    .replace(/Fáfnir/g,'Fafnir')
+    .replace(/[“”"]/g,'').replace(/\s*:\s*/g,'... ').replace(/\s*;\s*/g,', ').replace(/\s+—\s+|\s+-\s+/g,'... ')
+    .replace(/\s+/g,' ').trim();
+}
 function chunks(text){
-  const ss=String(text).replace(/\s+/g,' ').trim().split(/(?<=[.!?…])\s+/);const out=[];let cur='';
-  for(const x of ss){if(!out.length&&!cur){out.push(x);continue}if((cur+' '+x).trim().length>200&&cur){out.push(cur);cur=x}else cur=(cur+' '+x).trim()}
-  if(cur)out.push(cur);return out.filter(Boolean);
+  const t=speakable(text);if(!t)return[];
+  if(t.length<=320)return[t];
+  const ss=t.split(/(?<=[.!?…])\s+/);const out=[ss.shift()];let cur='';
+  for(const x of ss){if(cur&&(cur+' '+x).length>600){out.push(cur);cur=x}else cur=(cur+' '+x).trim()}
+  if(cur)out.push(cur);return out;
 }
 let VPOOL=null,VIDX=0;
 function pool(){if(!VPOOL){VPOOL=[new Audio(),new Audio()];VPOOL.forEach(a=>{a.preload='auto'})}return VPOOL}
@@ -735,7 +751,7 @@ async function pumpVoice(){
     }
   }finally{VBUSY=false}
 }
-function say(text){if(!text||voiceMode()==='off')return;VQ.push(String(text));if(VQ.length>6)VQ=VQ.slice(-6);pumpVoice()}
+function say(text){if(!text||voiceMode()==='off')return;VQ.push(String(text));if(VQ.length>6)VQ=VQ.slice(-6);if(VBUSY)prewarm(text);pumpVoice()}
 function stopVoice(){VQ=[];try{VAUDIO&&VAUDIO.pause()}catch(e){}try{(VPOOL||[]).forEach(a=>a.pause())}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 let VTURN=null;
 const TURN_LINES=[n=>`${n}, your move.`,n=>`Your turn, ${n}.`,n=>`${n}... what will you do?`,n=>`All eyes on you, ${n}.`];
@@ -1363,7 +1379,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.18.0';
+const APPV='1.19.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
