@@ -1,6 +1,6 @@
 # Strip Dungeon companion app
 
-Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.github.io/spicy-dnd/).
+Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.github.io/Spicy-DnD/).
 
 - All app code is in `index.html` (one file: CSS + JS). No build step.
 - Every release: bump `VERSION` in `sw.js`, otherwise installed phones keep the old cached copy.
