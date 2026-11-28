@@ -1235,7 +1235,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.13.0';
+const APPV='1.13.1';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
@@ -1250,8 +1250,8 @@ function howTo(){modal(`<h2>How to play</h2>
 <p class="note">A two-player dungeon crawl for couples, 18+. You play as a team; the app can run the story for you.</p>
 <p><b>Layers.</b> Your hero has 5 layers of 6 HP, and each layer is one real item of clothing. Before you start, agree what counts as an item. Every time a hit takes a layer, you take one item off. Healing puts one back on.</p>
 <p><b>Mana.</b> Special abilities cost mana. Mana never comes back on its own.</p>
-<p><b>Recharge.</b> The only way to get layers or mana back. Your partner draws a card from the deck and you two do what it says. 1 flame: 1 layer or 2 mana. 2 flames: 2 layers or 4 mana, once per scene. 3 flames: all mana and 2 layers, once per game. In a fight it costs both of your turns.</p>
-<p><b>Going down.</b> At 0 layers your partner draws you a forfeit. They can spend a turn on a Kiss of Life to bring you back, once per scene.</p>
+<p><b>Recharge.</b> The only way to get layers or mana back. Draw a card and you two do what it says. 1 flame comes from the shared pile; 2 and 3 flames are cards your partner wrote for you. 1 flame: 1 layer or 2 mana. 2 flames: 2 layers or 4 mana, once per scene. 3 flames: all mana and 2 layers, once per game. In a fight it costs both of your turns.</p>
+<p><b>Going down.</b> At 0 layers you draw a forfeit: a shared card early on, and later one your partner wrote for you. They can spend a turn on a Kiss of Life to bring you back, once per scene.</p>
 <p><b>The deck.</b> Each of you writes cards in secret and marks them 1 to 3 flames for heat. 1-flame cards go in a shared pile anyone can draw. 2- and 3-flame cards are personal: the ones you write can only be drawn by your partner, so write them for them. Cards are hidden and encrypted online.</p>
 <p><b>Drinking option.</b> Off by default; turn it on in the Menu. A shot gives +3 HP or +1 mana, weaker than a 1-flame card but it only costs your bonus action. One per scene, 5 per game. Any drink works.</p>
 <p><b>Pause.</b> Either of you can hit Pause at any time to stop, talk, or skip a card. No questions asked.</p>
@@ -1286,7 +1286,7 @@ async function shareApp(){
 }
 function playVideo(then){
   modal(`<h2>How to play</h2><video id="howVid" src="media/how-to-play.mp4" poster="media/how-to-play.jpg" controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000;aspect-ratio:16/9"></video>
-  <p class="note">2 min 11 sec, with sound.</p><div class="row"><button class="hot" id="vidDone">Done</button></div>`);
+  <p class="note">2 min 20 sec, with sound.</p><div class="row"><button class="hot" id="vidDone">Done</button></div>`);
   const v=$('howVid');v.play?.().catch(()=>{});
   $('vidDone').onclick=()=>{try{v.pause()}catch(e){}close();then&&then()};
 }
