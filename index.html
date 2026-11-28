@@ -173,6 +173,7 @@ body.gm #prevScene,body.gm #nextScene{display:none}
 .tread{font-style:italic;color:#f3e3bf;font-size:clamp(15px,1.2vw,20px)}
 .tlog{padding-left:20px;font-size:clamp(14px,1.05vw,18px);color:var(--dim)}.tlog li:first-child{color:var(--ink)}
 .tfs{position:fixed;right:12px;bottom:12px;opacity:.6}
+.tsound{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:20;font-size:18px}
 .mlab{fill:#d8c2a8;font:600 28px Inter,sans-serif;opacity:.7}
 .tini{fill:#fff4dc;font:800 44px Cinzel,serif;text-anchor:middle}
 .tname{fill:#f7ebe6;font:700 26px Inter,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0b0204;stroke-width:6px}
@@ -656,6 +657,69 @@ async function narrate(events,ln,sc){
     renderStory();
   }catch(e){console.warn('narration',e);if(!NARR_WARNED){NARR_WARNED=true;banner('AI narration is unavailable right now. Using the built-in text.')}}
 }
+/* ---------- spoken narrator ---------- */
+const VOICE_MODES=['premium','device','off'];
+const voiceDefault=()=>TABLE?'premium':(online()&&ME()===1?'off':'premium');
+const voiceMode=()=>VOICE_MODES.includes(S.voice)?S.voice:voiceDefault();
+let VQ=[],VBUSY=false,VAUDIO=null,VUNLOCKED=false,PREMIUM_FAIL=0,VSEEN={narr:0,key:''};
+const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function unlockAudio(){
+  if(VUNLOCKED)return;VUNLOCKED=true;
+  try{VAUDIO=VAUDIO||new Audio();VAUDIO.src=SILENT;VAUDIO.play().catch(()=>{})}catch(e){}
+  try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
+}
+addEventListener('pointerdown',unlockAudio,{once:true,capture:true});
+function pickDeviceVoice(){
+  const vs=(window.speechSynthesis?.getVoices()||[]).filter(v=>/^en/i.test(v.lang));
+  const pref=[/samantha/i,/ava/i,/allison/i,/jenny/i,/aria/i,/google uk english female/i,/google us english/i,/zira/i,/female/i,/victoria/i,/karen/i];
+  for(const p of pref){const v=vs.find(v=>p.test(v.name));if(v)return v}
+  return vs[0]||null;
+}
+function speakDevice(text){
+  return new Promise(res=>{
+    if(!window.speechSynthesis){res();return}
+    const u=new SpeechSynthesisUtterance(text);const v=pickDeviceVoice();if(v)u.voice=v;
+    u.rate=0.95;u.pitch=0.95;u.onend=res;u.onerror=res;speechSynthesis.speak(u);
+    setTimeout(res,Math.max(4000,text.length*90));
+  });
+}
+async function speakPremium(text){
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
+  const r=await fetch(NARR_URL+'/speak',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:ctl.signal});
+  clearTimeout(tm);
+  if(!r.ok)throw new Error('voice '+r.status);
+  const url=URL.createObjectURL(await r.blob());
+  VAUDIO=VAUDIO||new Audio();
+  await new Promise((res,rej)=>{VAUDIO.onended=res;VAUDIO.onerror=()=>rej(new Error('audio'));VAUDIO.src=url;VAUDIO.play().catch(rej)});
+  URL.revokeObjectURL(url);
+}
+async function pumpVoice(){
+  if(VBUSY)return;VBUSY=true;
+  try{
+    while(VQ.length){
+      const text=VQ.shift();const mode=voiceMode();
+      if(mode==='off'){VQ=[];break}
+      if(mode==='premium'&&PREMIUM_FAIL<2){try{await speakPremium(text);PREMIUM_FAIL=0;continue}catch(e){PREMIUM_FAIL++;console.warn('premium voice',e);if(PREMIUM_FAIL===2)banner('Premium narrator voice unavailable. Using this device\'s voice.')}}
+      await speakDevice(text);
+    }
+  }finally{VBUSY=false}
+}
+function say(text){if(!text||voiceMode()==='off')return;VQ.push(String(text));if(VQ.length>3)VQ=VQ.slice(-3);pumpVoice()}
+function stopVoice(){VQ=[];try{VAUDIO&&VAUDIO.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function voiceWatch(A){
+  if(!A||voiceMode()==='off')return;
+  const sc=Math.min(A.sc,4),st=STORY[sc]?.steps[A.st];
+  const key=`${A.sc}.${A.st}.${A.done?1:0}`;
+  if(!VSEEN.key){VSEEN.key=key;VSEEN.narr=A.narr?.ln||0;return}
+  if(key!==VSEEN.key){
+    VSEEN.key=key;
+    if(A.done)say('Fáfnir falls. The hoard is yours.');
+    else if(A.st===0)say(STORY[sc].read);
+    else if(st&&st.text&&st.t!=='rest')say(st.text);
+  }
+  const n=A.narr;
+  if(S.ai!==false&&n&&n.text&&(n.ln||0)>VSEEN.narr){VSEEN.narr=n.ln;say(n.text)}
+}
 function commitAdv(A){
   const prevLn=ADV?.ln||0;
   A.seq=(A.seq||0)+1;A.t=Date.now();ADV=A;
@@ -842,7 +906,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-dk]');if(!
 });
 async function gm(b){
   const g=b.dataset.gm,i=+b.dataset.i,j=+b.dataset.j,t=+b.dataset.t;
-  if(g==='start'){commitAdv(newAdv());return}
+  if(g==='start'){unlockAudio();VSEEN.key='';commitAdv(newAdv());VSEEN.key='x';voiceWatch(ADV);return}
   if(g==='restart'){modal(`<h2>Restart the adventure?</h2><p class="note">Back to Scene 1 with full layers and mana${online()?' on both phones':''}. Written cards stay.</p><div class="row"><button class="hot" data-gm="restartGo">Restart</button><button data-act="close">Cancel</button></div>`);return}
   if(g==='restartGo'){close();const h=freshHeroes();h.forEach((x,k)=>x.name=S.heroes[k].name);S.heroes=h;pushHero(0,1);render();commitAdv(newAdv());return}
   if(g==='stop'){modal(`<h2>Turn off the game master?</h2><p class="note">You'll go back to running scenes yourself from the doc. Heroes keep their current layers.</p><div class="row"><button class="hot" data-gm="stopGo">Turn off</button><button data-act="close">Cancel</button></div>`);return}
@@ -960,6 +1024,7 @@ function renderStory(){
   </div>`;
 }
 setInterval(()=>{if(ADV&&inFight()&&foeTurn(ADV)>=0&&!DRIVING)renderStory()},3000);
+const _rs=renderStory;renderStory=function(){_rs();if(!TABLE)voiceWatch(ADV)};
 
 /* ---------- table view (TV / tablet map) ---------- */
 const TABLEC=(location.hash.match(/^#table=([A-Za-z0-9-]+)/)||[])[1];
@@ -1141,6 +1206,7 @@ function camTo(box,animate){
 }
 let LAST_SC=-1;
 function drawTable(){
+  voiceWatch(TS.adv);
   const A=TS.adv,sc=Math.min(A?A.sc:TS.scene,4),sp=SPOTS2[sc];
   const st=A?STORY[sc]?.steps[A.st]:null,fight=A&&st?.t==='fight'&&!A.cleared;
   const ht=fight?(A.order[A.ti]||'')[0]==='h'?+(A.order[A.ti]||'')[1]:-1:-1;
@@ -1194,7 +1260,8 @@ function showFixedRoll(r){
 }
 async function tableMain(){
   document.body.classList.add('tablemode');
-  document.body.insertAdjacentHTML('afterbegin',`<div class="tbl"><div class="tmap"><svg id="tsvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet"></svg></div><aside class="tside" id="tside"><h2>Connecting…</h2></aside><button class="tfs" id="tfs">Full screen</button></div>`);
+  document.body.insertAdjacentHTML('afterbegin',`<div class="tbl"><div class="tmap"><svg id="tsvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet"></svg></div><aside class="tside" id="tside"><h2>Connecting…</h2></aside><button class="tfs" id="tfs">Full screen</button><button class="tsound hot" id="tsound">Tap to turn on the narrator's voice</button></div>`);
+  $('tsound').onclick=()=>{unlockAudio();$('tsound').remove();say('The narrator is ready.')};
   $('tfs').onclick=()=>{(document.documentElement.requestFullscreen?.()||Promise.resolve()).catch(()=>{})};
   drawTable();
   const code=normCode(TABLEC);
@@ -1243,7 +1310,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.14.1';
+const APPV='1.15.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
@@ -1251,6 +1318,7 @@ function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button class="cool" data-mx="fb">Send feedback<span>Tell Nate what worked and what broke</span></button>
   <button data-mx="share">Share the app<span>Send the link to another couple</span></button>
   <button data-mx="drinks">Drinking option: ${drinksOn()?'on':'off'}<span>Take a shot for a small boost: +3 HP or +1 mana</span></button>
+  <button data-mx="voice">Narrator voice: ${({premium:'premium AI voice',device:'this device\'s voice',off:'off'})[voiceMode()]}<span>Reads the story aloud${online()?' (best on one phone, or on the TV)':''}</span></button>
   <button data-mx="ai">AI narration: ${S.ai===false?'off':'on'}<span>Story told by AI on top of the game master</span></button>
   <button data-mx="table">Table view<span>Use this screen as the map for a game in progress</span></button>
 </div><p class="note">Version ${APPV}</p><div class="row"><button data-act="close">Close</button></div>`)}
@@ -1314,6 +1382,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-mx]');if(!
   if(m==='how'){if(!S.ok18){howTo();$('layer').querySelector('[data-act=close]').onclick=e2=>{e2.stopPropagation();welcome(startFlow)}}else howTo()}
   else if(m==='vid'){playVideo()}
   else if(m==='drinks'){S.drinks=!drinksOn();save();render();if(S.drinks)modal(`<h2>Drinking option on</h2><p>Either of you can take a shot for +3 HP or +1 mana. It's weaker than a Recharge card but only costs your bonus action in a fight.</p><p class="note">Capped at one per scene and ${DRINK_CAP} per game for each player. Swap in anything you like, water counts. Each phone sets this for its own player.</p><div class="row"><button class="hot" data-act="close">Got it</button></div>`);else menu()}
+  else if(m==='voice'){const i=VOICE_MODES.indexOf(voiceMode());S.voice=VOICE_MODES[(i+1)%3];save();if(S.voice==='off')stopVoice();else{unlockAudio();say(S.voice==='premium'?'This is your narrator. Shall we begin?':'This is your narrator, using this device\'s voice.')}menu()}
   else if(m==='ai'){S.ai=S.ai===false;save();menu();renderStory()}else if(m==='dice')pickMode();else if(m==='table'){modal(`<h2>Table view</h2><p class="note">Turns this screen into the shared map. Enter the room's invite code.</p><form id="tvF" class="row"><input id="tvC" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="flex:1 1 180px"><button class="hot" type="submit">Open map</button></form><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);$('tvF').onsubmit=e2=>{e2.preventDefault();const c=normCode($('tvC').value);if(!c){banner('Codes look like K7QM-2XPA-9RTD.');return}location.hash='#table='+c}}else if(m==='fb')feedback();else if(m==='share'){close();shareApp()}});
 $('menuBtn').onclick=menu;
 $('onlineBtn').onclick=()=>onlineModal();
@@ -1326,7 +1395,7 @@ $('addForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('c
 $('showList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('showList').textContent=l.hidden?'Show my cards':'Hide my cards'};
 $('prevScene').onclick=()=>{if(S.scene>0){S.scene--;render();pushScene()}};
 $('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=false;h.kiss=false;h.dr=0});log(`Scene ${S.scene+1} begins`);render();pushScene();pushHero(0,1);banner(`Scene ${S.scene+1}: ${SCENES[S.scene]}`,true)}};
-$('pauseBtn').onclick=()=>{$('pause').classList.add('on');if(R)R.ref.child('pause').set(Date.now()).catch(fbErr)};
+$('pauseBtn').onclick=()=>{stopVoice();$('pause').classList.add('on');if(R)R.ref.child('pause').set(Date.now()).catch(fbErr)};
 $('resume').onclick=()=>{$('pause').classList.remove('on');if(R)R.ref.child('pause').set(0).catch(fbErr)};
 $('resetGame').onclick=()=>modal(`<h2>Start a new game?</h2><p class="note">Heroes, scene and played cards reset${online()?' on both phones':''}. Written cards stay.</p><div class="row"><button class="hot" id="confirmReset">Reset</button><button data-act="close">Cancel</button></div>`);
 function resetGame(gm){

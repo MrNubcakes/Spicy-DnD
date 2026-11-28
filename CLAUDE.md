@@ -49,3 +49,8 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
   Knocker, Spriggan (fae band, `pack`); Doppelgänger, Eidolon (`psy`); Salamander, Ifrit, Undine
   (`breath`); Tsukumogami (`stick`); Fáfnir (`fire`, `boss`). Old keys (kobold, shade, mephit, mimic,
   wyrm) are aliases so saved games keep working. Scene 1 is The Redcap Bridge, scene 5 Fáfnir's Hoard.
+- Spoken narrator: `say()` queue reads scene intros, step text and AI narration (`voiceWatch`).
+  Per-device `S.voice`: premium (worker `/speak` → Workers AI `@cf/deepgram/aura-2-en`, voice
+  `helena`; needs a Workers AI binding named `AI` on the worker), device (speechSynthesis), off.
+  Default: premium on the Table view and the Fighter's phone, off on the Cleric's phone in a room.
+  Falls back to the device voice after two premium failures. Audio unlocks on the first tap.

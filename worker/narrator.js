@@ -1,12 +1,16 @@
 // Strip Dungeon narrator: Cloudflare Worker that turns game events into short narration.
 // Deploy: Cloudflare dashboard > Workers & Pages > Create > Worker > paste this file > Deploy.
-// Then Settings > Variables and Secrets > add Secret ANTHROPIC_API_KEY.
+// Then Settings > Variables and Secrets > add Secret ANTHROPIC_API_KEY,
+// and Settings > Bindings > Add > Workers AI, variable name AI (for the spoken narrator).
 // The key never reaches the app or the repo.
 
 const ALLOWED_ORIGINS = ['https://mrnubcakes.github.io'];
 const MODEL = 'claude-haiku-5-5';
 const MAX_EVENTS = 8;
 const MAX_CHARS = 1200;
+// Narrator voice (Deepgram Aura-2 on Workers AI). Needs a Workers AI binding named AI.
+const VOICE = 'helena';
+const VOICES = ['helena', 'delia', 'thalia', 'luna', 'andromeda', 'aurora', 'harmonia', 'iris'];
 
 const SYSTEM = `You are the narrator for a two-hero fantasy dungeon crawl played by a couple.
 Rewrite the game events you are given as vivid narration in 1 to 3 short sentences, second person plural or using the heroes' names.
@@ -33,6 +37,20 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers });
     if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'POST only' }), { status: 405, headers });
     if (!ALLOWED_ORIGINS.includes(origin)) return new Response(JSON.stringify({ error: 'origin not allowed' }), { status: 403, headers });
+    const path = new URL(request.url).pathname;
+    if (path === '/speak') {
+      if (!env.AI) return new Response(JSON.stringify({ error: 'missing Workers AI binding named AI' }), { status: 500, headers });
+      let b; try { b = await request.json(); } catch { return new Response(JSON.stringify({ error: 'bad json' }), { status: 400, headers }); }
+      const text = String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, 700);
+      if (!text) return new Response(JSON.stringify({ error: 'no text' }), { status: 400, headers });
+      const voice = VOICES.includes(b.voice) ? b.voice : VOICE;
+      try {
+        const audio = await env.AI.run('@cf/deepgram/aura-2-en', { text, speaker: voice, encoding: 'mp3' });
+        return new Response(audio, { headers: { ...cors(origin), 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: 'voice unavailable', detail: String(e).slice(0, 200) }), { status: 502, headers });
+      }
+    }
     if (!env.ANTHROPIC_API_KEY) return new Response(JSON.stringify({ error: 'missing ANTHROPIC_API_KEY secret' }), { status: 500, headers });
 
     let body;
