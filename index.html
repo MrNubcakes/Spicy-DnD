@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#22080d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Strip Dungeon">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Strip Dungeon Companion</title>
+
+<style>
+@font-face{font-family:Cinzel;font-weight:600;font-display:swap;src:url(fonts/cinzel-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Cinzel;font-weight:800;font-display:swap;src:url(fonts/cinzel-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
+/* VOICE occasion: a private game night for two, moody and playful, never corny
+   IDEA a candlelit tabletop: two character sheets, a dice tray and a face-down card deck
+   PICTURE the two hero sheets, layers as ember shields that crack and fly off, mana as blue gems
+   COLOUR fixed night palette: oxblood ground, ember red for layers, ice blue for mana, bone ink
+   TYPE Cinzel for names and big numbers, Inter for everything else
+   LAYOUT laptop: two sheets side by side, tray and deck below; phone: sheets stacked, sticky top bar */
+:root{color-scheme:dark;--bg:#22080d;--panel:#34121a;--panel2:#461923;--line:#5e2a33;--ink:#f7ebe6;--dim:#cbb1ab;--ember:#ff5a36;--ember2:#ffb199;--mana:#5cc0ff;--ok:#7be0a6}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent;user-select:none}input,textarea{user-select:text}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ember2)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--mana);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.hot{background:var(--ember);border-color:var(--ember);color:#2a0508}
+button.cool{background:#123a55;border-color:var(--mana)}
+input,select,textarea{background:#1a0509;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px}
+h1,h2,.name,.big{font-family:Cinzel,Georgia,serif}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;letter-spacing:-.01em}
+h2{font-size:22px;margin:0 0 12px}
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) 12px max(4vw,16px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.scene{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.scene b{font-family:Cinzel,serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px max(4vw,16px,env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) max(4vw,16px,env(safe-area-inset-left,0px))}
+.sheets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;position:relative;overflow:hidden}
+.sheet.down{border-color:var(--ember)}
+.head{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.name{font-size:24px;font-weight:800;background:none;border:0;padding:2px 0;width:100%;font-family:Cinzel,serif}
+.hp{font-family:Cinzel,serif;font-size:30px;white-space:nowrap}
+.hp small{font-size:15px;color:var(--dim);font-family:Inter,sans-serif}
+.lab{font-size:14px;color:var(--dim);margin:12px 0 6px}
+.layers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.shield{aspect-ratio:1/1.15;position:relative}
+.shield svg{width:100%;height:100%;display:block}
+.shield.fly{animation:fly .9s ease-in forwards}
+.shield.pop{animation:pop .5s ease-out}
+@keyframes fly{30%{transform:translateY(-6px) rotate(-8deg)}100%{transform:translate(40px,-90px) rotate(40deg);opacity:0}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.gems{display:flex;flex-wrap:wrap;gap:6px}
+.gem{width:22px;height:22px;transform:rotate(45deg);border-radius:4px;background:#14283a;border:1px solid #2c5675;transition:background .3s}
+.gem.on{background:var(--mana);box-shadow:0 0 10px #5cc0ff88}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row input[type=number]{width:84px}
+.abil{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.abil button{text-align:left;font-size:14px;line-height:1.25}
+.abil button span{display:block;color:var(--mana);font-size:13px;font-weight:600}
+.limits{font-size:13px;color:var(--dim);margin-top:10px}
+.downbar{display:none;margin-top:12px;padding:12px;border-radius:12px;background:#4a0e15;border:1px solid var(--ember)}
+.sheet.down .downbar{display:block}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;margin-top:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.dice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.result{font-family:Cinzel,serif;font-size:clamp(48px,9vw,72px);text-align:center;line-height:1.1;margin:10px 0 2px}
+.result.spin{animation:shake .45s}
+@keyframes shake{25%{transform:rotate(-8deg) scale(1.1)}50%{transform:rotate(7deg)}75%{transform:rotate(-4deg)}}
+.hist{font-size:14px;color:var(--dim);text-align:center;min-height:21px}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tier{background:#1a0509;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.tier b{display:block;font-family:Cinzel,serif;font-size:26px}
+.flames{color:var(--ember);letter-spacing:2px;font-size:14px}
+.addcard{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.list{margin-top:12px;max-height:280px;overflow:auto;border-top:1px solid var(--line)}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.item button{min-height:36px;padding:4px 10px;font-size:13px}
+.note{font-size:13px;color:var(--dim)}
+.log{font-size:14px;color:var(--dim);max-height:120px;overflow:auto;margin-top:8px}
+.banner{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:30;background:var(--ember);color:#2a0508;font-weight:700;padding:14px 20px;border-radius:14px;max-width:min(92vw,520px);text-align:center;box-shadow:0 10px 30px #0008;animation:drop .35s ease-out}
+.banner.cool{background:var(--mana);color:#04121d}
+@keyframes drop{from{transform:translate(-50%,-20px);opacity:0}}
+.veil{position:fixed;inset:0;z-index:40;background:#0b0204cc;display:grid;place-items:center;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(100%,460px);max-height:90vh;overflow:auto}
+.modal h2{margin-bottom:8px}
+.card{perspective:900px;margin:14px 0}
+.card .in{position:relative;min-height:190px;transition:transform .7s;transform-style:preserve-3d}
+.card.flip .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:14px;display:grid;place-items:center;padding:18px;text-align:center;backface-visibility:hidden}
+.back{background:repeating-linear-gradient(45deg,#4a0e15 0 10px,#3a0a11 10px 20px);border:2px solid var(--ember)}
+.back b{font-family:Cinzel,serif;font-size:22px}
+.front{background:#f7ebe6;color:#2a0508;transform:rotateY(180deg);font-size:19px;font-weight:600}
+.pause{position:fixed;inset:0;z-index:50;background:#0b0204f0;display:none;place-items:center;text-align:center;padding:24px}
+.pause.on{display:grid}
+.pause p{font-family:Cinzel,serif;font-size:clamp(30px,6vw,48px);margin:0 0 16px}
+.rollv{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 45%,#2a1408ee 0,#0a0302f5 70%);text-align:center}
+.rollbox{width:min(100%,420px)}
+.rlabel{font-family:Cinzel,serif;font-size:22px;color:#e9c98a}
+.rdc{font-family:Cinzel,serif;font-size:15px;color:#cdb58a;margin-top:4px;letter-spacing:.04em}
+.rdc b{display:block;font-size:44px;color:#f3e3bf;line-height:1}
+.d20{width:min(62vw,230px);margin:14px auto 4px;position:relative}
+.d20 svg{width:100%;display:block;filter:drop-shadow(0 0 18px #e9b45a66)}
+.d20.spin svg{animation:tumble 1.1s cubic-bezier(.2,.7,.3,1)}
+@keyframes tumble{0%{transform:rotate(0) scale(.6)}40%{transform:rotate(380deg) scale(1.15)}70%{transform:rotate(560deg) scale(.95)}100%{transform:rotate(720deg) scale(1)}}
+.d20 .num{position:absolute;left:0;right:0;top:50%;transform:translateY(-38%);font-family:Cinzel,serif;font-size:clamp(38px,11vw,60px);font-weight:800;color:#fff4dc;text-shadow:0 2px 8px #000}
+.d20.crit svg{filter:drop-shadow(0 0 28px #ffd56a)}
+.d20.fumble svg{filter:drop-shadow(0 0 28px #ff3b2f)}
+.rmath{font-size:17px;color:#e8d8bd;min-height:26px}
+.rmath .ghost{opacity:.45;text-decoration:line-through}
+.rverdict{font-family:Cinzel,serif;font-size:clamp(34px,8vw,48px);font-weight:800;letter-spacing:.06em;min-height:58px;margin:4px 0 10px;opacity:0;transition:opacity .3s}
+.rverdict.on{opacity:1}
+.rverdict.win{color:#f0c96a}
+.rverdict.lose{color:#ff5a4a}
+.rollbox button{background:#3a2410;border-color:#a8813f;color:#f3e3bf;min-width:160px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px;padding:6px 12px;font-size:14px;background:transparent}
+.seg button.on{background:var(--panel2);color:var(--ember2)}
+.choice{display:grid;gap:10px;margin-top:12px}
+.choice button{text-align:left;padding:14px}
+.choice button span{display:block;font-weight:400;font-size:14px;color:var(--dim)}
+@media(max-width:760px){.sheets,.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.addcard{grid-template-columns:minmax(0,1fr) auto}.addcard button{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Strip Dungeon</h1>
+  <div class="scene">
+    <button id="prevScene" aria-label="Previous scene">‹</button>
+    <b id="sceneName">Scene 1</b>
+    <button id="nextScene" aria-label="Next scene">›</button>
+    <button id="modeBtn">Dice: app</button>
+    <button id="pauseBtn" class="hot">Pause</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="sheets" id="sheets"></section>
+
+  <section class="lower">
+    <div class="panel">
+      <h2>Dice tray</h2>
+      <div class="dice" id="dice"></div>
+      <div class="row" style="margin-top:8px"><label for="mod" class="note">Modifier</label><input id="mod" type="number" value="0" style="width:84px"><label for="dc" class="note">DC</label><input id="dc" type="number" placeholder="none" style="width:84px"></div>
+      <div class="row" style="margin-top:8px"><div class="seg" id="adv"><button data-adv="0" class="on">Normal</button><button data-adv="1">Advantage</button><button data-adv="-1">Disadvantage</button></div></div>
+      <p class="note" id="ownNote" hidden>You are rolling your own dice. The app will ask for your totals.</p>
+      <form class="row" id="ownForm" style="margin-top:8px"><label for="ownRoll" class="note">Rolled real dice?</label><input id="ownRoll" type="number" inputmode="numeric" placeholder="Total" style="width:96px"><button type="submit">Show</button></form>
+      <label class="row note" style="margin-top:8px;gap:8px"><input type="checkbox" id="manual" style="width:22px;height:22px"> Roll my own dice for abilities</label>
+      <div class="result" id="result">–</div>
+      <div class="hist" id="hist">Tap a die to roll</div>
+    </div>
+
+    <div class="panel">
+      <h2>The deck</h2>
+      <div class="tiers" id="tiers"></div>
+      <form class="addcard" id="addForm">
+        <input id="cardText" placeholder="Write a card…" aria-label="Card text" maxlength="200">
+        <select id="cardTier" aria-label="Heat"><option value="1">1 flame</option><option value="2">2 flames</option><option value="3">3 flames</option></select>
+        <button class="hot" type="submit">Add</button>
+      </form>
+      <p class="note">Cards stay face down. Each of you adds yours in secret; the list stays hidden unless you open it.</p>
+      <div class="row"><button id="showList">Show cards</button><button id="resetGame">New game</button></div>
+      <div class="list" id="list" hidden></div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+</main>
+
+<div class="pause" id="pause"><div><p>Paused</p><div class="note" style="font-size:16px;margin-bottom:16px">Take a breath, talk, skip whatever you want.</div><button class="hot" id="resume">Resume</button></div></div>
+<div id="layer"></div>
+<div id="rollLayer"></div>
+
+<script>
+{
+const SCENES=['The Kobold Gate · Nate DMs','The Hall of Mirrors · Megan DMs','The Steam Vents · Nate DMs','The Living Chest · Megan DMs','The Ember Wyrm · both DM'];
+const ABIL=[
+  [{n:'Power Strike',c:1,d:'+1d8 damage on a hit',r:[1,8,0]},{n:'Second Wind',c:2,d:'Heal self 1d10+3',heal:[1,10,3],self:true},{n:'Action Surge',c:3,d:'Take a second action'}],
+  [{n:'Cure Wounds',c:2,d:'Heal 1d8+6, touch',heal:[1,8,6]},{n:'Healing Word',c:2,d:'Heal 1d4+5, 60 ft',heal:[1,4,5]},{n:'Guiding Bolt',c:2,d:'+5 to hit, 4d6',r:[4,6,0]},{n:'Bless',c:3,d:'+1d4 attacks & saves'}]
+];
+const SAMPLE=[['A 30-second kiss, somewhere your partner picks',1],['Tell your partner the first thing you noticed about them tonight',1],['Slow dance to one song',1],['Your partner picks the next item you take off',1],['A back rub until the next turn starts',1]];
+const fresh=()=>({scene:0,heroes:[{name:'Kael',hp:30,mana:6,max:6,u2:false,u3:false,kiss:false},{name:'Lira',hp:30,mana:8,max:8,u2:false,u3:false,kiss:false}],deck:SAMPLE.map(([t,f])=>({t,f,used:false,sample:true})),log:[]});
+let S;
+try{S=JSON.parse(localStorage.getItem('sd-state'))}catch(e){}
+if(!S||!S.heroes)S=window.claude?.hot?.data?.heroes?window.claude.hot.data:fresh();
+const save=()=>{try{localStorage.setItem('sd-state',JSON.stringify(S))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>S);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const roll=(n,s)=>{let t=0;for(let i=0;i<n;i++)t+=1+Math.floor(Math.random()*s);return t};
+const layers=hp=>Math.ceil(Math.max(0,hp)/6);
+const fl=n=>'✦'.repeat(n);
+
+function log(m){S.log.unshift(m);S.log=S.log.slice(0,30);save()}
+function banner(m,cool){const b=document.createElement('div');b.className='banner'+(cool?' cool':'');b.textContent=m;document.body.appendChild(b);setTimeout(()=>b.remove(),2600)}
+
+function shieldSVG(fill,frac){
+  const h=Math.round(100-frac*100);
+  return `<svg viewBox="0 0 100 115" aria-hidden="true"><path d="M50 4 L92 18 Q92 78 50 111 Q8 78 8 18 Z" fill="#1a0509" stroke="${fill?'#ff8a6a':'#5e2a33'}" stroke-width="4"/>
+  ${fill?`<clipPath id="k"><rect x="0" y="${h}" width="100" height="115"/></clipPath><g clip-path="url(#k)"><path d="M50 4 L92 18 Q92 78 50 111 Q8 78 8 18 Z" fill="#ff5a36"/><path d="M50 4 L92 18 Q92 78 50 111 Z" fill="#d93d1d"/><path d="M50 12 L20 22" stroke="#ffd2c4" stroke-width="4" stroke-linecap="round"/></g>`:''}
+  </svg>`;
+}
+function renderSheets(){
+  $('sheets').innerHTML=S.heroes.map((h,i)=>{
+    const L=layers(h.hp);const part=h.hp<=0?0:(h.hp-(L-1)*6)/6;
+    const sh=[0,1,2,3,4].map(k=>`<div class="shield" data-h="${i}" data-k="${k}">${shieldSVG(k<L,k===L-1?part:1).replace(/id="k"/g,`id="k${i}${k}"`).replace(/url\(#k\)/g,`url(#k${i}${k})`)}</div>`).join('');
+    const gems=Array.from({length:h.max},(_,k)=>`<i class="gem${k<h.mana?' on':''}"></i>`).join('');
+    const ab=ABIL[i].map((a,k)=>`<button data-act="abil" data-h="${i}" data-k="${k}" ${h.mana<a.c||h.hp<=0?'disabled':''}>${esc(a.n)}<span>${a.c} mana · ${esc(a.d)}</span></button>`).join('');
+    const other=S.heroes[1-i];
+    return `<article class="sheet${h.hp<=0?' down':''}" id="sheet${i}">
+      <div class="head"><input class="name" data-h="${i}" value="${esc(h.name)}" aria-label="Hero name" maxlength="24"><div class="hp">${Math.max(0,h.hp)}<small> / 30 HP</small></div></div>
+      <div class="lab">Layers: ${L} of 5 on</div>
+      <div class="layers">${sh}</div>
+      <div class="lab">Mana: ${h.mana} of ${h.max}</div>
+      <div class="gems">${gems}</div>
+      <div class="lab">Hit or heal</div>
+      <div class="row"><input type="number" id="amt${i}" min="1" max="60" value="6" aria-label="Amount"><button class="hot" data-act="hit" data-h="${i}">Take hit</button><button data-act="heal" data-h="${i}">Heal</button></div>
+      <div class="lab">Abilities</div>
+      <div class="abil">${ab}</div>
+      <div class="row" style="margin-top:10px"><button class="cool" data-act="recharge" data-h="${i}" ${h.hp<=0?'disabled':''}>Recharge</button></div>
+      <div class="limits">2-flame: ${h.u2?'used this scene':'ready'} · 3-flame: ${h.u3?'used':'ready'} · Kiss of Life: ${h.kiss?'used this scene':'ready'}</div>
+      <div class="downbar"><b>${esc(h.name)} is down.</b> ${esc(other.name)} draws a forfeit.
+        <div class="row" style="margin-top:8px"><button class="hot" data-act="forfeit" data-h="${i}">Draw forfeit</button><button data-act="kiss" data-h="${i}" ${h.kiss||other.hp<=0?'disabled':''}>Kiss of Life</button></div></div>
+    </article>`}).join('');
+}
+function renderDeck(){
+  $('tiers').innerHTML=[1,2,3].map(f=>{const all=S.deck.filter(c=>c.f===f);const left=all.filter(c=>!c.used).length;return `<div class="tier"><b>${all.length}</b><span class="flames">${fl(f)}</span><div class="note">${left} unplayed</div></div>`}).join('');
+  $('list').innerHTML=S.deck.length?S.deck.map((c,i)=>`<div class="item"><span><span class="flames">${fl(c.f)}</span> ${esc(c.t)}${c.sample?' <span class="note">(sample)</span>':''}</span><button data-act="del" data-i="${i}">Remove</button></div>`).join(''):'<p class="note">No cards yet.</p>';
+  $('log').innerHTML=S.log.map(m=>`<div>${esc(m)}</div>`).join('');
+}
+function render(){ $('sceneName').textContent=`Scene ${S.scene+1}: ${SCENES[S.scene]}`; renderSheets(); renderDeck(); save(); }
+
+function setHP(i,nhp,why){
+  const h=S.heroes[i];const o=layers(h.hp);nhp=Math.max(0,Math.min(30,nhp));const n=layers(nhp);
+  if(n<o){for(let k=n;k<o;k++){const el=document.querySelector(`.shield[data-h="${i}"][data-k="${k}"]`);el&&el.classList.add('fly')}
+    setTimeout(()=>{h.hp=nhp;render();if(nhp<=0)banner(`${h.name} is down! ${S.heroes[1-i].name} draws a forfeit.`);else banner(`${h.name}: take off ${o-n>1?(o-n)+' items':'one item'}.`)},650);
+  }else{h.hp=nhp;render();if(n>o){for(let k=o;k<n;k++){const el=document.querySelector(`.shield[data-h="${i}"][data-k="${k}"]`);el&&el.classList.add('pop')}banner(`${h.name}: put ${n-o>1?(n-o)+' items':'one item'} back on. The healer picks.`,true)}}
+  log(`${h.name} ${why} → ${nhp} HP`);
+}
+const D20=`<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a5326"/><stop offset="1" stop-color="#2b1708"/></linearGradient></defs>
+<polygon points="100,8 180,54 180,146 100,192 20,146 20,54" fill="url(#dg)" stroke="#e9c98a" stroke-width="4"/>
+<polygon points="100,50 152,138 48,138" fill="#5a3a18" stroke="#e9c98a" stroke-width="3"/>
+<g stroke="#c9a464" stroke-width="2.5" fill="none"><path d="M100,8 L100,50 M180,54 L152,138 M180,54 L100,50 M20,54 L100,50 M20,54 L48,138 M180,146 L152,138 M20,146 L48,138 M100,192 L152,138 M100,192 L48,138"/></g></svg>`;
+const fmt=(n,s,m)=>`${n}d${s}${m?(m>0?'+':'')+m:''}`;
+function bigRoll({n=1,s=20,m=0,label='Roll',dc=null,adv=0}){
+  return new Promise(res=>{
+    const a=[],b=[];for(let i=0;i<n;i++)a.push(roll(1,s));
+    let dice=a.reduce((x,y)=>x+y,0),alt=null;
+    if(n===1&&s===20&&adv){alt=roll(1,20);const keep=adv>0?Math.max(a[0],alt):Math.min(a[0],alt);const drop=keep===a[0]?alt:a[0];dice=keep;alt=drop}
+    const total=dice+m;
+    $('rollLayer').innerHTML=`<div class="rollv"><div class="rollbox"><div class="rlabel">${esc(label)}</div>${dc?`<div class="rdc">Difficulty Class<b>${dc}</b></div>`:`<div class="rdc">${esc(fmt(n,s,m))}${adv?(adv>0?' · Advantage':' · Disadvantage'):''}</div>`}
+    <div class="d20 spin" id="die">${D20}<div class="num" id="dnum">${s}</div></div>
+    <div class="rmath" id="rmath"></div><div class="rverdict" id="rverd"></div><button id="rgo" hidden>Continue</button></div></div>`;
+    let t=0;const iv=setInterval(()=>{$('dnum').textContent=1+Math.floor(Math.random()*(s*n));if(++t>18){clearInterval(iv);land()}},55);
+    function land(){
+      const d=$('die');$('dnum').textContent=total;
+      const nat=n===1&&s===20?dice:null;
+      if(nat===20)d.classList.add('crit');if(nat===1)d.classList.add('fumble');
+      $('rmath').innerHTML=(n===1?`${dice}`:a.join(' + '))+(alt!==null?` <span class="ghost">${alt}</span>`:'')+(m?` ${m>0?'+':'−'} ${Math.abs(m)}`:'')+(m||n>1?` = <b>${total}</b>`:'');
+      const v=$('rverd');
+      if(nat===20){v.textContent='Critical Success';v.className='rverdict win on'}
+      else if(nat===1){v.textContent='Critical Failure';v.className='rverdict lose on'}
+      else if(dc){const ok=total>=dc;v.textContent=ok?'Success':'Failure';v.className='rverdict on '+(ok?'win':'lose')}
+      $('rgo').hidden=false;$('rgo').focus();
+      $('rgo').onclick=()=>{$('rollLayer').innerHTML='';$('result').textContent=total;$('hist').textContent=`${label}: ${fmt(n,s,m)} → ${total}`;res(total)};
+    }
+  });
+}
+function askRoll(label,n,s,m){
+  return new Promise(res=>{
+    modal(`<h2>${esc(label)}</h2><p class="note">Roll ${esc(fmt(n,s,m))} on your own dice and enter the total.</p><form id="askF" class="row"><input id="askV" type="number" min="0" max="200" required style="width:110px" aria-label="Total"><button class="hot" type="submit">Use it</button><button type="button" data-act="close">Cancel</button></form>`);
+    $('askV').focus();
+    $('askF').onsubmit=e=>{e.preventDefault();const v=+$('askV').value||0;close();res(v)};
+  });
+}
+const getRoll=(label,n,s,m)=>S.mode==='own'?askRoll(label,n,s,m):bigRoll({n,s,m,label});
+
+function modal(html){$('layer').innerHTML=`<div class="veil"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`}
+const close=()=>{$('layer').innerHTML=''};
+
+function draw(f,max){
+  let pool=S.deck.filter(c=>(max?c.f<=f:c.f===f));
+  if(!pool.length)return null;
+  let fresh=pool.filter(c=>!c.used);
+  if(!fresh.length){pool.forEach(c=>c.used=false);fresh=pool}
+  const c=fresh[Math.floor(Math.random()*fresh.length)];c.used=true;save();return c;
+}
+function cardHTML(c,title,btns){
+  return `<h2>${esc(title)}</h2><div class="card" id="flip"><div class="in"><div class="face back"><b>${fl(c.f)}</b></div><div class="face front">${esc(c.t)}</div></div></div><div class="row">${btns}</div>`;
+}
+let pending=null;
+function recharge(i){
+  const h=S.heroes[i];
+  modal(`<h2>${esc(h.name)} recharges</h2><p class="note">Pick the heat. ${esc(S.heroes[1-i].name)} draws the card. In a fight this costs both heroes' actions.</p>
+  <div class="abil" style="grid-template-columns:minmax(0,1fr)">
+   <button data-act="rt" data-h="${i}" data-f="1">✦ 1 flame<span>1 layer or 2 mana · any time</span></button>
+   <button data-act="rt" data-h="${i}" data-f="2" ${h.u2?'disabled':''}>✦✦ 2 flames<span>2 layers or 4 mana · once per scene${h.u2?' (used)':''}</span></button>
+   <button data-act="rt" data-h="${i}" data-f="3" ${h.u3?'disabled':''}>✦✦✦ 3 flames<span>All mana + 2 layers · once per adventure${h.u3?' (used)':''}</span></button>
+  </div><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);
+}
+function drawRecharge(i,f){
+  const c=draw(f);const h=S.heroes[i];
+  if(!c){modal(`<h2>No ${f}-flame cards</h2><p class="note">Add some to the deck first.</p><button data-act="close">OK</button>`);return}
+  pending={i,f};
+  const btn=f===3?`<button class="hot" data-act="done" data-r="all">We did it</button>`:`<button class="hot" data-act="done" data-r="layer">Done: ${f} layer${f>1?'s':''}</button><button class="cool" data-act="done" data-r="mana">Done: ${f*2} mana</button>`;
+  modal(cardHTML(c,`${h.name}'s Recharge`,btn+`<button data-act="rt" data-h="${i}" data-f="${f}">Skip, draw again</button>`));
+  setTimeout(()=>$('flip')?.classList.add('flip'),250);
+}
+function finish(r){
+  const {i,f}=pending;const h=S.heroes[i];pending=null;close();
+  if(f===2)h.u2=true;if(f===3)h.u3=true;
+  if(r==='mana'||r==='all'){h.mana=r==='all'?h.max:Math.min(h.max,h.mana+f*2);banner(`${h.name}'s mana surges back.`,true)}
+  if(r==='layer'||r==='all'){const L=layers(h.hp);setHP(i,Math.min(30,(L+(r==='all'?2:f))*6),`recharged ${f}✦`)}else{log(`${h.name} recharged ${f}✦ (mana)`);render()}
+}
+function forfeit(i){
+  const max=S.scene<2?1:S.scene<4?2:3;const c=draw(max,true);const h=S.heroes[i];
+  if(!c){modal(`<h2>The deck is empty</h2><p class="note">Add cards first.</p><button data-act="close">OK</button>`);return}
+  log(`${h.name} drew a forfeit`);
+  modal(cardHTML(c,`${h.name}'s forfeit`,`<button class="hot" data-act="close">Done</button><button data-act="forfeit" data-h="${i}">Too much, draw again</button>`));
+  setTimeout(()=>$('flip')?.classList.add('flip'),250);
+}
+function useAbil(i,k){
+  const a=ABIL[i][k],h=S.heroes[i];if(h.mana<a.c)return;
+  if(a.heal&&!a.self){modal(`<h2>${esc(a.n)}</h2><p class="note">Who gets healed?</p><div class="row">${S.heroes.map((t,j)=>`<button class="cool" data-act="healT" data-h="${i}" data-k="${k}" data-t="${j}" ${t.hp<=0?'disabled':''}>${esc(t.name)}</button>`).join('')}<button data-act="close">Cancel</button></div>`);return}
+  h.mana-=a.c;log(`${h.name} used ${a.n}`);render();
+  if(a.heal){const [n,s,m]=a.heal;getRoll(`${a.n}: healing`,n,s,m).then(v=>setHP(i,h.hp+v,`${a.n} +${v}`))}
+  else if(a.r){if(S.mode==='own')banner(`${h.name}: ${a.n}! Roll ${fmt(...a.r)} for damage.`,true);else bigRoll({n:a.r[0],s:a.r[1],m:a.r[2],label:`${a.n}: damage`})}
+  else banner(`${h.name}: ${a.n}!`,true);
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,i=+b.dataset.h;
+  if(a==='hit'||a==='heal'){const v=Math.max(0,+$('amt'+i).value||0);if(!v)return;if(S.heroes[i].hp<=0&&a==='heal')return;setHP(i,S.heroes[i].hp+(a==='hit'?-v:v),a==='hit'?`took ${v}`:`healed ${v}`)}
+  else if(a==='abil')useAbil(i,+b.dataset.k);
+  else if(a==='healT'){const k=+b.dataset.k,t=+b.dataset.t,h=S.heroes[i],ab=ABIL[i][k];close();h.mana-=ab.c;render();const [n,s,m]=ab.heal;getRoll(`${ab.n} on ${S.heroes[t].name}`,n,s,m).then(v=>setHP(t,S.heroes[t].hp+v,`${ab.n} +${v}`))}
+  else if(a==='recharge')recharge(i);
+  else if(a==='rt')drawRecharge(i,+b.dataset.f);
+  else if(a==='done')finish(b.dataset.r);
+  else if(a==='forfeit')forfeit(i);
+  else if(a==='kiss'){const h=S.heroes[i];h.kiss=true;const reviver=S.heroes[1-i];const v=(1-i)===1?12:6;setHP(i,v,`revived by ${reviver.name}'s Kiss of Life`);banner(`${reviver.name}'s Kiss of Life! ${h.name} is back with ${v/6} layer${v>6?'s':''}.`,true)}
+  else if(a==='del'){S.deck.splice(+b.dataset.i,1);render()}
+  else if(a==='close')close();
+});
+document.addEventListener('change',e=>{if(e.target.classList.contains('name')){S.heroes[+e.target.dataset.h].name=e.target.value.trim()||'Hero';render()}});
+$('dice').innerHTML=[4,6,8,10,12,20].map(s=>`<button data-die="${s}">d${s}</button>`).join('');
+let ADV=0;
+$('adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;ADV=+b.dataset.adv;[...$('adv').children].forEach(x=>x.classList.toggle('on',x===b))});
+$('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if(!b)return;const s=+b.dataset.die,m=+$('mod').value||0,dc=+$('dc').value||null;bigRoll({n:1,s,m,dc,adv:s===20?ADV:0,label:dc?'Ability check':`d${s} roll`})});
+function applyMode(){const own=S.mode==='own';$('modeBtn').textContent=own?'Dice: my own':'Dice: app';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
+function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Dice button at the top.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save()});
+$('modeBtn').onclick=pickMode;
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('cardText').value.trim();if(!t)return;S.deck.push({t,f:+$('cardTier').value,used:false});$('cardText').value='';render();banner('Card added, face down.',true)});
+$('showList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('showList').textContent=l.hidden?'Show cards':'Hide cards'};
+$('prevScene').onclick=()=>{if(S.scene>0){S.scene--;render()}};
+$('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=false;h.kiss=false});log(`Scene ${S.scene+1} begins`);render();banner(`Scene ${S.scene+1}: ${SCENES[S.scene]}`,true)}};
+$('pauseBtn').onclick=()=>$('pause').classList.add('on');
+$('resume').onclick=()=>$('pause').classList.remove('on');
+$('resetGame').onclick=()=>modal(`<h2>Start a new game?</h2><p class="note">Heroes, scene and played cards reset. Your written cards stay.</p><div class="row"><button class="hot" id="confirmReset">Reset</button><button data-act="close">Cancel</button></div>`);
+document.addEventListener('click',e=>{if(e.target.id==='confirmReset'){const deck=S.deck.map(c=>({...c,used:false}));S=fresh();S.deck=deck;close();render();applyMode();pickMode()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
+render();applyMode();if(!S.mode)pickMode();
+}
+</script>
+<script>
+if('serviceWorker' in navigator){addEventListener('load',async()=>{try{
+  const reg=await navigator.serviceWorker.register('sw.js');
+  const offer=w=>{if(!w||!navigator.serviceWorker.controller)return;const b=document.createElement('button');b.className='hot';b.textContent='Update ready, tap to reload';b.style.cssText='position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;box-shadow:0 8px 24px #0009';b.onclick=()=>w.postMessage('skip');document.body.appendChild(b)};
+  if(reg.waiting)offer(reg.waiting);
+  reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed')offer(w)})});
+  let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!done){done=true;location.reload()}});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+}catch(e){}})}
+</script>
+</body>
+</html>
