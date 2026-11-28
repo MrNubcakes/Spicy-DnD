@@ -662,7 +662,7 @@ async function narrate(events,ln,sc){
 const VOICE_MODES=['premium','device','off'];
 const voiceDefault=()=>TABLE?'premium':(online()&&ME()===1?'off':'premium');
 const voiceMode=()=>VOICE_MODES.includes(S.voice)?S.voice:voiceDefault();
-let VQ=[],VBUSY=false,VAUDIO=null,VUNLOCKED=false,PREMIUM_FAIL=0,VSEEN={narr:0,key:''};
+let VSTOP=false,VQ=[],VBUSY=false,VAUDIO=null,VUNLOCKED=false,PREMIUM_FAIL=0,VSEEN={narr:0,key:''};
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 function unlockAudio(){
   if(VUNLOCKED)return;VUNLOCKED=true;
@@ -705,26 +705,30 @@ function speakable(text){
 }
 function chunks(text){
   const t=speakable(text);if(!t)return[];
-  if(t.length<=320)return[t];
-  const ss=t.split(/(?<=[.!?…])\s+/);const out=[ss.shift()];let cur='';
-  for(const x of ss){if(cur&&(cur+' '+x).length>600){out.push(cur);cur=x}else cur=(cur+' '+x).trim()}
+  const ss=t.split(/(?<=[.!?…])\s+/).filter(Boolean);const out=[ss.shift()];let cur='';
+  for(const x of ss){if(cur&&(cur+' '+x).length>160){out.push(cur);cur=x}else cur=(cur+' '+x).trim()}
   if(cur)out.push(cur);return out;
+}
+const VBLOB=new Map();
+function getAudio(t,v){
+  const u=ttsURL(t,v);
+  if(!VBLOB.has(u)){
+    const p=fetch(u).then(r=>{if(!r.ok)throw new Error('tts '+r.status);return r.blob()}).then(b=>URL.createObjectURL(b));
+    p.catch(()=>VBLOB.delete(u));VBLOB.set(u,p);
+    if(VBLOB.size>40){const k=VBLOB.keys().next().value;VBLOB.get(k).then(x=>URL.revokeObjectURL(x)).catch(()=>{});VBLOB.delete(k)}
+  }
+  return VBLOB.get(u);
 }
 let VPOOL=null,VIDX=0;
 function pool(){if(!VPOOL){VPOOL=[new Audio(),new Audio()];VPOOL.forEach(a=>{a.preload='auto'})}return VPOOL}
-function loadChunk(t,v){const el=pool()[VIDX++%2];el.src=ttsURL(t,v);const r=VSPK[v||voiceName()]?.rate||1;el.preservesPitch=r===1;el.mozPreservesPitch=r===1;el.webkitPreservesPitch=r===1;el.defaultPlaybackRate=r;el.playbackRate=r;el.load();return el}
-function playEl(el){if(el.defaultPlaybackRate!==1)el.playbackRate=el.defaultPlaybackRate;return new Promise((res,rej)=>{let done=false;const fin=f=>{if(!done){done=true;clearTimeout(tm);f()}};const tm=setTimeout(()=>fin(()=>rej(new Error('stalled'))),20000);el.onended=()=>fin(res);el.onerror=()=>fin(()=>rej(new Error('audio')));el.play().catch(e=>fin(()=>rej(e)))})}
+function playURL(src,v){const el=pool()[VIDX++%2];const r=VSPK[v||voiceName()]?.rate||1;el.src=src;el.preservesPitch=r===1;el.mozPreservesPitch=r===1;el.webkitPreservesPitch=r===1;el.defaultPlaybackRate=r;el.playbackRate=r;
+  return new Promise((res,rej)=>{let done=false;const fin=f=>{if(!done){done=true;clearTimeout(tm);f()}};const tm=setTimeout(()=>fin(()=>rej(new Error('stalled'))),30000);el.onended=()=>fin(res);el.onerror=()=>fin(()=>rej(new Error('audio')));el.play().then(()=>{el.playbackRate=r}).catch(e=>fin(()=>rej(e)))})}
 async function speakPremium(text,v){
   const parts=chunks(text);if(!parts.length)return;
-  let cur=loadChunk(parts[0],v);
-  for(let i=0;i<parts.length;i++){
-    const p=playEl(cur);
-    const next=i+1<parts.length?parts[i+1]:null;
-    await p;
-    if(next)cur=loadChunk(next,v);
-  }
+  const ps=parts.map(t=>getAudio(t,v));
+  for(const p of ps){if(VSTOP)return;await playURL(await p,v)}
 }
-function prewarm(text){if(voiceMode()!=='premium'||!text)return;chunks(text).forEach(t=>fetch(ttsURL(t),{mode:'no-cors'}).catch(()=>{}))}
+function prewarm(text){if(voiceMode()!=='premium'||!text)return;chunks(text).forEach(t=>getAudio(t).catch(()=>{}))}
 function voicePicker(){
   const cur=voiceMode(),vn=voiceName();
   modal(`<h2>Narrator voice</h2><p class="note">Tap ▶ to hear a voice, then pick one. This setting is per device.</p>
@@ -736,7 +740,7 @@ function voicePicker(){
 const PREVIEW='Welcome, adventurers. Roll for initiative... the dungeon is waiting.';
 document.addEventListener('click',async e=>{
   const p=e.target.closest('[data-vp]'),u=e.target.closest('[data-vu]');if(!p&&!u)return;
-  unlockAudio();stopVoice();
+  unlockAudio();stopVoice();VSTOP=false;
   if(p){const id=p.dataset.vp;try{if(id==='device')await speakDevice(PREVIEW);else await speakPremium(PREVIEW,id)}catch(err){banner('Could not play that voice right now.')}}
   if(u){const id=u.dataset.vu;if(id==='device'||id==='off')S.voice=id;else{S.voice='premium';S.voiceName=id}save();voicePicker()}
 });
@@ -751,8 +755,8 @@ async function pumpVoice(){
     }
   }finally{VBUSY=false}
 }
-function say(text){if(!text||voiceMode()==='off')return;VQ.push(String(text));if(VQ.length>6)VQ=VQ.slice(-6);if(VBUSY)prewarm(text);pumpVoice()}
-function stopVoice(){VQ=[];try{VAUDIO&&VAUDIO.pause()}catch(e){}try{(VPOOL||[]).forEach(a=>a.pause())}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function say(text){if(!text||voiceMode()==='off')return;VQ.push(String(text));if(VQ.length>6)VQ=VQ.slice(-6);VSTOP=false;prewarm(text);pumpVoice()}
+function stopVoice(){VQ=[];VSTOP=true;try{VAUDIO&&VAUDIO.pause()}catch(e){}try{(VPOOL||[]).forEach(a=>a.pause())}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 let VTURN=null;
 const TURN_LINES=[n=>`${n}, your move.`,n=>`Your turn, ${n}.`,n=>`${n}... what will you do?`,n=>`All eyes on you, ${n}.`];
 function flushTurn(force){
@@ -1379,7 +1383,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.19.0';
+const APPV='1.19.1';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
