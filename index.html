@@ -241,14 +241,15 @@ async function loadFB(){
   await loadScript(b+'firebase-database-compat.js');
 }
 const cleanHero=h=>({name:String(h?.name||'Hero').slice(0,24),hp:Math.max(0,Math.min(30,+h?.hp||0)),mana:Math.max(0,+h?.mana||0),max:+h?.max||6,u2:!!h?.u2,u3:!!h?.u3,kiss:!!h?.kiss});
-function pushHero(...idx){if(!R)return;idx.forEach(i=>R.ref.child('heroes/'+i).update(cleanHero(S.heroes[i])).catch(()=>{}))}
-function pushScene(){if(R)R.ref.child('scene').set(S.scene).catch(()=>{})}
+function fbErr(e){const m=e?.message||String(e);if(R)R.err=m;banner('Sync problem: '+m);console.error(e)}
+function pushHero(...idx){if(!R)return;idx.forEach(i=>R.ref.child('heroes/'+i).update(cleanHero(S.heroes[i])).catch(fbErr))}
+function pushScene(){if(R)R.ref.child('scene').set(S.scene).catch(fbErr)}
 async function join(name,pass,me,copy){
   await loadFB();
   if(!firebase.apps.length)firebase.initializeApp(FB);
   const cred=await firebase.auth().signInAnonymously();
   const uid=cred.user.uid;
-  const {id,key}=await derive(name,pass);
+  pass=pass.trim();const {id,key}=await derive(name,pass);
   const ref=firebase.database().ref('rooms/'+id);
   const v=(await ref.get()).val();
   let created=false;
@@ -256,7 +257,8 @@ async function join(name,pass,me,copy){
   const prevOwner=v?.heroes?.[me]?.owner;
   await ref.child('heroes/'+me+'/owner').set(uid);
   if(!S.room)S.local={heroes:S.heroes,scene:S.scene};
-  R={id,key,ref,uid,name:name.trim()};RD=[];
+  R={id,key,ref,uid,name:name.trim(),code:id.slice(0,6).toUpperCase(),n:1,conn:false,err:''};RD=[];
+  const pres=ref.child('presence/'+uid);pres.onDisconnect().remove();await pres.set(Date.now());
   S.room={name:name.trim(),pass,me};save();
   if(created){for(const [t,f] of SAMPLE)ref.child('deck').push({f,...await enc(key,t),by:uid,used:false})}
   if(copy){for(const c of S.deck.filter(c=>!c.sample))ref.child('deck').push({f:c.f,...await enc(key,c.t),by:uid,used:false})}
@@ -265,6 +267,8 @@ async function join(name,pass,me,copy){
 }
 function listen(){
   const ref=R.ref;let first=true;
+  const E=e=>fbErr(e);
+  ref.child('presence').on('value',s=>{R.n=Object.keys(s.val()||{}).length;render()},E);
   ref.child('heroes').on('value',snap=>{
     const h=snap.val();if(!h)return;const quiet=first;first=false;
     [0,1].forEach(i=>{
@@ -278,24 +282,26 @@ function listen(){
       S.heroes[i]=nh;
     });
     render();
-  });
-  ref.child('scene').on('value',snap=>{const v=+snap.val()||0;if(v!==S.scene){S.scene=v;render()}});
+  },E);
+  ref.child('scene').on('value',snap=>{const v=+snap.val()||0;if(v!==S.scene){S.scene=v;render()}},E);
   const d=ref.child('deck');
-  d.on('child_added',async snap=>{const v=snap.val();if(!v||!R)return;const t=await dec(R.key,v);if(t==null)return;if(RD.some(c=>c.id===snap.key))return;RD.push({id:snap.key,t,f:+v.f||1,used:!!v.used,by:v.by});renderDeck()});
-  d.on('child_changed',snap=>{const c=RD.find(c=>c.id===snap.key);if(c){c.used=!!snap.val()?.used;renderDeck()}});
-  d.on('child_removed',snap=>{RD=RD.filter(c=>c.id!==snap.key);renderDeck()});
-  ref.child('pause').on('value',s=>$('pause').classList.toggle('on',!!s.val()));
-  firebase.database().ref('.info/connected').on('value',s=>{$('onlineBtn').classList.toggle('off',!s.val())});
+  d.on('child_added',async snap=>{const v=snap.val();if(!v||!R)return;const t=await dec(R.key,v);if(t==null)return;if(RD.some(c=>c.id===snap.key))return;RD.push({id:snap.key,t,f:+v.f||1,used:!!v.used,by:v.by});renderDeck()},E);
+  d.on('child_changed',snap=>{const c=RD.find(c=>c.id===snap.key);if(c){c.used=!!snap.val()?.used;renderDeck()}},E);
+  d.on('child_removed',snap=>{RD=RD.filter(c=>c.id!==snap.key);renderDeck()},E);
+  ref.child('pause').on('value',s=>$('pause').classList.toggle('on',!!s.val()),E);
+  firebase.database().ref('.info/connected').on('value',s=>{if(!R)return;R.conn=!!s.val();$('onlineBtn').classList.toggle('off',!R.conn)});
 }
 function leave(){
-  if(R){R.ref.off();R.ref.child('heroes').off();R.ref.child('scene').off();R.ref.child('deck').off();R.ref.child('pause').off();$('pause').classList.remove('on');try{firebase.database().ref('.info/connected').off()}catch(e){}}
+  if(R){R.ref.off();R.ref.child('heroes').off();R.ref.child('scene').off();R.ref.child('deck').off();R.ref.child('pause').off();R.ref.child('presence').off();R.ref.child('presence/'+R.uid).remove().catch(()=>{});$('pause').classList.remove('on');try{firebase.database().ref('.info/connected').off()}catch(e){}}
   R=null;RD=[];
   if(S.local){S.heroes=S.local.heroes;S.scene=S.local.scene}
   delete S.room;delete S.local;save();render();
 }
 function onlineModal(){
   if(R){
-    modal(`<h2>Room: ${esc(R.name)}</h2><p class="note">You're playing <b>${esc(S.heroes[ME()].name)}</b> on this phone. Cards in this room are encrypted with your passphrase.</p><div class="row"><button class="cool" data-act="swap">Switch to ${esc(S.heroes[1-ME()].name)}</button><button class="hot" data-act="leave">Leave room</button><button data-act="close">Close</button></div>`);
+    modal(`<h2>Room: ${esc(R.name)}</h2><p class="note">You're playing <b>${esc(S.heroes[ME()].name)}</b> on this phone. Cards in this room are encrypted with your passphrase.</p>
+    <div class="tiers" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="tier"><b>${esc(R.code)}</b><div class="note">Room code</div></div><div class="tier"><b>${R.n}</b><div class="note">Phones here</div></div><div class="tier"><b style="font-size:18px;line-height:39px">${R.conn?'Online':'Offline'}</b><div class="note">Connection</div></div></div>
+    <p class="note">Both phones must show the same room code. Different codes mean the name or passphrase doesn't match: leave and rejoin with the exact same passphrase.</p>${R.err?`<p class="note" style="color:var(--ember2)">Last problem: ${esc(R.err)}</p>`:''}<div class="row"><button class="cool" data-act="swap">Switch to ${esc(S.heroes[1-ME()].name)}</button><button class="hot" data-act="leave">Leave room</button><button data-act="close">Close</button></div>`);
     return;
   }
   const n=S.deck.filter(c=>!c.sample).length;
@@ -304,19 +310,21 @@ function onlineModal(){
     <label class="note" for="rName">Room name</label><input id="rName" required maxlength="40" autocomplete="off" value="${esc(S.lastRoom||'')}">
     <label class="note" for="rPass">Passphrase (at least 8 characters)</label><input id="rPass" type="password" required minlength="8" autocomplete="off">
     <div class="note">This phone plays</div>
-    <div class="seg" id="heroPick"><button type="button" data-pick="0" class="on">${esc(S.heroes[0].name)}</button><button type="button" data-pick="1">${esc(S.heroes[1].name)}</button></div>
+    <div class="seg" id="heroPick"><button type="button" data-pick="0" class="on">Fighter</button><button type="button" data-pick="1">Cleric</button></div>
+    <label class="note" for="rHero">Your character's name</label><input id="rHero" maxlength="24" autocomplete="off" value="${esc(S.heroes[0].name)}">
     ${n?`<label class="row note" style="gap:8px"><input type="checkbox" id="rCopy" checked style="width:22px;height:22px"> Add my ${n} card${n>1?'s':''} from this phone to the room</label>`:''}
     <p class="note" id="joinErr" style="color:var(--ember2)"></p>
     <div class="row"><button class="hot" type="submit" id="joinGo">Join room</button><button type="button" data-act="close">Cancel</button></div>
   </form>`);
   let pick=0;
-  $('heroPick').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;pick=+b.dataset.pick;[...$('heroPick').children].forEach(x=>x.classList.toggle('on',x===b))};
+  $('heroPick').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;pick=+b.dataset.pick;[...$('heroPick').children].forEach(x=>x.classList.toggle('on',x===b));$('rHero').value=S.heroes[pick].name};
   $('joinF').onsubmit=async e=>{
     e.preventDefault();const name=$('rName').value.trim(),pass=$('rPass').value;
     if(!name||pass.length<8){$('joinErr').textContent='Pick a room name and a passphrase of 8+ characters.';return}
     $('joinGo').disabled=true;$('joinGo').textContent='Joining…';
-    try{const r=await join(name,pass,pick,!!$('rCopy')?.checked);S.lastRoom=name;save();close();render();
-      banner(r.created?`New room "${name}" created. Your partner joins with the same name and passphrase.`:`Joined "${name}" as ${S.heroes[pick].name}.`,true);
+    const hn=$('rHero').value.trim();
+    try{const r=await join(name,pass,pick,!!$('rCopy')?.checked);S.lastRoom=name;if(hn){S.heroes[pick].name=hn;pushHero(pick)}save();close();render();
+      banner(r.created?`New room created (code ${R.code}). Your partner joins with the same name and passphrase.`:`Joined room ${R.code} as ${S.heroes[pick].name}.`,true);
       if(r.taken)setTimeout(()=>banner(`Heads up: another phone was playing ${S.heroes[pick].name}. This phone has it now.`),2800);
     }catch(err){$('joinErr').textContent='Could not join: '+(err?.message||'check your connection');$('joinGo').disabled=false;$('joinGo').textContent='Join room'}
   };
@@ -351,7 +359,7 @@ function renderSheets(){
     const ab=ABIL[i].map((a,k)=>`<button data-act="abil" data-h="${i}" data-k="${k}" ${h.mana<a.c||h.hp<=0?'disabled':''}>${esc(a.n)}<span>${a.c} mana · ${esc(a.d)}</span></button>`).join('');
     return `<article class="sheet${h.hp<=0?' down':''}" id="sheet${i}">
       <div class="head"><input class="name" data-h="${i}" value="${esc(h.name)}" aria-label="Hero name" maxlength="24"><div class="hp">${h.hp}<small> / 30 HP</small></div></div>
-      <div class="lab">Layers: ${L} of 5 on</div>
+      <div class="lab">${i===0?'Fighter':'Cleric'} · tap the name to rename · Layers: ${L} of 5 on</div>
       <div class="layers">${sh}</div>
       <div class="lab">Mana: ${h.mana} of ${h.max}</div>
       <div class="gems">${gems}</div>
@@ -375,7 +383,7 @@ function renderDeck(){
 }
 function render(){
   $('sceneName').textContent=`Scene ${S.scene+1}: ${SCENES[S.scene]}`;
-  $('onlineBtn').textContent=online()?`Room: ${R.name}`:'Play online';
+  $('onlineBtn').textContent=online()?`Room ${R.code} · ${R.n} phone${R.n>1?'s':''}`:'Play online';
   $('onlineBtn').classList.toggle('cool',online());
   renderSheets();renderDeck();save();
 }
@@ -433,9 +441,9 @@ function draw(f,max){
   let pool=D.filter(c=>(max?c.f<=f:c.f===f));
   if(!pool.length)return null;
   let fr=pool.filter(c=>!c.used);
-  if(!fr.length){pool.forEach(c=>c.used=false);fr=pool;if(R){const u={};pool.forEach(c=>u[c.id+'/used']=false);R.ref.child('deck').update(u).catch(()=>{})}}
+  if(!fr.length){pool.forEach(c=>c.used=false);fr=pool;if(R){const u={};pool.forEach(c=>u[c.id+'/used']=false);R.ref.child('deck').update(u).catch(fbErr)}}
   const c=fr[Math.floor(Math.random()*fr.length)];c.used=true;
-  if(R)R.ref.child('deck/'+c.id+'/used').set(true).catch(()=>{});
+  if(R)R.ref.child('deck/'+c.id+'/used').set(true).catch(fbErr);
   save();renderDeck();return c;
 }
 function cardHTML(c,title,btns){
@@ -493,9 +501,9 @@ document.addEventListener('click',e=>{
   else if(a==='done')finish(b.dataset.r);
   else if(a==='forfeit')forfeit(i);
   else if(a==='kiss'){const h=S.heroes[i];h.kiss=true;const reviver=S.heroes[1-i];const v=(1-i)===1?12:6;setHP(i,v,`revived by ${reviver.name}'s Kiss of Life`);banner(`${reviver.name}'s Kiss of Life! ${h.name} is back with ${v/6} layer${v>6?'s':''}.`,true)}
-  else if(a==='del'){const D=deck(),c=D[+b.dataset.i];if(!c)return;if(R){R.ref.child('deck/'+c.id).remove().catch(()=>{})}else{S.deck.splice(+b.dataset.i,1);render()}}
+  else if(a==='del'){const D=deck(),c=D[+b.dataset.i];if(!c)return;if(R){R.ref.child('deck/'+c.id).remove().catch(fbErr)}else{S.deck.splice(+b.dataset.i,1);render()}}
   else if(a==='leave'){close();leave();banner('Left the room. Back to a one-phone game.',true)}
-  else if(a==='swap'){const me=1-S.room.me;S.room.me=me;save();R.ref.child('heroes/'+me+'/owner').set(R.uid).catch(()=>{});close();render();banner(`This phone now plays ${S.heroes[me].name}.`,true)}
+  else if(a==='swap'){const me=1-S.room.me;S.room.me=me;save();R.ref.child('heroes/'+me+'/owner').set(R.uid).catch(fbErr);close();render();banner(`This phone now plays ${S.heroes[me].name}.`,true)}
   else if(a==='close')close();
 });
 document.addEventListener('change',e=>{if(e.target.classList.contains('name')){const i=+e.target.dataset.h;S.heroes[i].name=e.target.value.trim()||'Hero';render();pushHero(i)}});
@@ -514,11 +522,11 @@ $('addForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('c
 $('showList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('showList').textContent=l.hidden?'Show my cards':'Hide my cards'};
 $('prevScene').onclick=()=>{if(S.scene>0){S.scene--;render();pushScene()}};
 $('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=false;h.kiss=false});log(`Scene ${S.scene+1} begins`);render();pushScene();pushHero(0,1);banner(`Scene ${S.scene+1}: ${SCENES[S.scene]}`,true)}};
-$('pauseBtn').onclick=()=>{$('pause').classList.add('on');if(R)R.ref.child('pause').set(Date.now()).catch(()=>{})};
-$('resume').onclick=()=>{$('pause').classList.remove('on');if(R)R.ref.child('pause').set(0).catch(()=>{})};
+$('pauseBtn').onclick=()=>{$('pause').classList.add('on');if(R)R.ref.child('pause').set(Date.now()).catch(fbErr)};
+$('resume').onclick=()=>{$('pause').classList.remove('on');if(R)R.ref.child('pause').set(0).catch(fbErr)};
 $('resetGame').onclick=()=>modal(`<h2>Start a new game?</h2><p class="note">Heroes, scene and played cards reset${online()?' on both phones':''}. Written cards stay.</p><div class="row"><button class="hot" id="confirmReset">Reset</button><button data-act="close">Cancel</button></div>`);
 document.addEventListener('click',e=>{if(e.target.id!=='confirmReset')return;
-  if(R){const h=freshHeroes();h.forEach((x,i)=>x.name=S.heroes[i].name);S.heroes=h;S.scene=0;RD.forEach(c=>c.used=false);const u={};RD.forEach(c=>u[c.id+'/used']=false);if(RD.length)R.ref.child('deck').update(u).catch(()=>{});pushHero(0,1);pushScene()}
+  if(R){const h=freshHeroes();h.forEach((x,i)=>x.name=S.heroes[i].name);S.heroes=h;S.scene=0;RD.forEach(c=>c.used=false);const u={};RD.forEach(c=>u[c.id+'/used']=false);if(RD.length)R.ref.child('deck').update(u).catch(fbErr);pushHero(0,1);pushScene()}
   else{const d=S.deck.map(c=>({...c,used:false}));const keep={mode:S.mode,lastRoom:S.lastRoom};S=fresh();S.deck=d;Object.assign(S,keep)}
   close();render();applyMode();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
@@ -533,7 +541,7 @@ if('serviceWorker' in navigator){addEventListener('load',async()=>{try{
   if(reg.waiting)offer(reg.waiting);
   reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed')offer(w)})});
   let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!done){done=true;location.reload()}});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(fbErr)});
 }catch(e){}})}
 </script>
 </body>
