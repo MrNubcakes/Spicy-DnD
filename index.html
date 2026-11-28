@@ -1070,8 +1070,8 @@ $('adv').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(
 $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if(!b)return;const s=+b.dataset.die,m=+$('mod').value||0,dc=+$('dc').value||null;bigRoll({n:1,s,m,dc,adv:s===20?DADV:0,label:dc?'Ability check':`d${s} roll`})});
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save()});
-const APPV='1.8.0';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
+const APPV='1.9.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
   <button data-mx="dice">Dice: ${S.mode==='own'?'we roll our own':'the app rolls'}<span>Switch how rolls work</span></button>
@@ -1138,15 +1138,41 @@ $('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=fa
 $('pauseBtn').onclick=()=>{$('pause').classList.add('on');if(R)R.ref.child('pause').set(Date.now()).catch(fbErr)};
 $('resume').onclick=()=>{$('pause').classList.remove('on');if(R)R.ref.child('pause').set(0).catch(fbErr)};
 $('resetGame').onclick=()=>modal(`<h2>Start a new game?</h2><p class="note">Heroes, scene and played cards reset${online()?' on both phones':''}. Written cards stay.</p><div class="row"><button class="hot" id="confirmReset">Reset</button><button data-act="close">Cancel</button></div>`);
-document.addEventListener('click',e=>{if(e.target.id!=='confirmReset')return;
-  if(R){const h=freshHeroes();h.forEach((x,i)=>x.name=S.heroes[i].name);S.heroes=h;S.scene=0;RD.forEach(c=>c.used=false);const u={};RD.forEach(c=>u[c.id+'/used']=false);if(RD.length)R.ref.child('deck').update(u).catch(fbErr);pushHero(0,1);pushScene()}
-  else{const d=S.deck.map(c=>({...c,used:false}));const keep={mode:S.mode,lastRoom:S.lastRoom};S=fresh();S.deck=d;Object.assign(S,keep)}
-  close();render();applyMode();});
+function resetGame(gm){
+  const names=S.heroes.map(h=>h.name);const h=freshHeroes();h.forEach((x,i)=>x.name=names[i]);
+  S.heroes=h;S.scene=0;S.log=[];
+  if(R){RD.forEach(c=>c.used=false);const u={};RD.forEach(c=>u[c.id+'/used']=false);if(RD.length)R.ref.child('deck').update(u).catch(fbErr);pushHero(0,1);pushScene()}
+  else S.deck.forEach(c=>c.used=false);
+  if(gm)commitAdv(newAdv());else{ADV=null;if(R)R.ref.child('adv').remove().catch(fbErr);else delete S.adv}
+  save();render();
+}
+document.addEventListener('click',e=>{if(e.target.id!=='confirmReset')return;close();resetGame(!!ADV);applyMode();banner('New game: full layers and mana, Scene 1.',true)});
+let RESUMED=false;
+function maybeResume(){
+  if(RESUMED||TABLE||$('layer').innerHTML)return;RESUMED=true;
+  const live=ADV&&!ADV.done;
+  const prog=(live&&(ADV.ln||0)>1)||S.scene>0||S.heroes.some(h=>h.hp<30||h.mana<h.max);
+  if(!prog)return;
+  const sc=live?Math.min(ADV.sc,4):S.scene;
+  const where=`Scene ${sc+1}: ${live?STORY[sc].name:SCENES[sc].split(' · ')[0]}${live?' (game master)':''}`;
+  const st=S.heroes.map(h=>`${h.name}: ${layers(h.hp)}/5 layers, ${h.mana}/${h.max} mana`).join('<br>');
+  modal(`<h2>Welcome back</h2><p>Continue your last adventure or start fresh?</p>
+  <p class="note">${esc(where)}${online()?` · room ${esc(R.code)}`:''}<br>${st.split('<br>').map(esc).join('<br>')}</p>
+  <div class="choice">
+    <button class="hot" data-rs="go">Continue<span>Pick up right where you left off</span></button>
+    <button class="cool" data-rs="gm">Start a new adventure<span>Full layers and mana, back to Scene 1, game master on${online()?', on both phones':''}</span></button>
+    <button data-rs="free">New game without the game master<span>Full reset; you run the scenes from the doc</span></button>
+  </div><p class="note">Starting over keeps your written cards and marks them all unplayed.</p>`);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rs]');if(!b)return;const r=b.dataset.rs;close();
+  if(r==='gm'){resetGame(true);banner('New adventure: Scene 1, full layers and mana.',true)}
+  else if(r==='free'){resetGame(false);banner('New game: full layers and mana.',true)}});
+const resumeSoon=()=>setTimeout(maybeResume,online()?1500:60);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
 if(TABLE){tableMain()}else{
 ADV=S.room?null:normA(S.adv);
 render();applyMode();
-function startFlow(){checkInvite();if(!S.mode&&!$('layer').innerHTML)pickMode()}
+function startFlow(){checkInvite();if(!S.mode&&!$('layer').innerHTML)pickMode();else resumeSoon()}
 const rejoin=S.room?join(S.room.name,S.room.pass,S.room.me,false).then(()=>render()).catch(()=>{banner("Couldn't reach your room. Playing on this phone for now.")}):Promise.resolve();
 rejoin.finally(()=>{if(!S.ok18)welcome(startFlow);else startFlow()});
 }
