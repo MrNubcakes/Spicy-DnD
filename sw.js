@@ -1,5 +1,5 @@
 // Bump VERSION on every release so installed phones pick up the update.
-const VERSION='1.12.0';
+const VERSION='1.13.0';
 const CACHE='strip-dungeon-'+VERSION;
 const FILES=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png',
 'fonts/cinzel-latin-600-normal.woff2','fonts/cinzel-latin-800-normal.woff2','fonts/inter-latin-400-normal.woff2','fonts/inter-latin-600-normal.woff2','fonts/inter-latin-700-normal.woff2'];

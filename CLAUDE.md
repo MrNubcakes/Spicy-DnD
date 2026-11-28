@@ -12,7 +12,7 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
 - Keep the repo content neutral: no card text or adult content in the code beyond the five mild samples.
 - Online rooms (Firebase project `game-night-c72bd`, Realtime Database, anonymous auth, Spark plan).
   Path `rooms/<40-hex id>`; id = SHA-256 of room name + passphrase. Card text is AES-GCM encrypted
-  client-side (PBKDF2 key from the passphrase); only `f`, `iv`, `ct`, `by`, `used` are stored.
+  client-side (PBKDF2 key from the passphrase); only `f`, `iv`, `ct`, `by`, `used`, `w` (writer's hero index) are stored.
   Heroes, `scene` and `pause` are plain. Local state keeps `room` {name,pass,me} and `local` (the
   one-phone game saved while in a room). Do not change the room id or key derivation: it would
   orphan existing rooms and their cards.
@@ -42,3 +42,6 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
 - How-to-play video: `media/how-to-play.mp4` (2:11 at 1.2x, captions + AI voiceover, built from real app
   footage). Offered once after the 18+ welcome (`S.vidAsked`) and in Menu → Watch how to play.
   The service worker skips `/media/` so the video streams instead of being cached.
+- Deck rule: 1-flame cards are a shared pile anyone draws. 2- and 3-flame cards are personal: a card
+  written by hero `w` can only be drawn for hero `1-w` (`draw(f,max,forHero)`, `okFor`). Recharges,
+  forfeits and rewards pass the hero the card is for. One-phone mode asks who wrote each card.

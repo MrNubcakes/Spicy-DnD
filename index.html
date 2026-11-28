@@ -84,7 +84,7 @@ h2{font-size:22px;margin:0 0 12px}
 .tier{background:#1a0509;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
 .tier b{display:block;font-family:Cinzel,serif;font-size:26px}
 .flames{color:var(--ember);letter-spacing:2px;font-size:14px}
-.addcard{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.addcard{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px}
 .list{margin-top:12px;max-height:280px;overflow:auto;border-top:1px solid var(--line)}
 .item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .item button{min-height:36px;padding:4px 10px;font-size:13px}
@@ -104,6 +104,7 @@ h2{font-size:22px;margin:0 0 12px}
 .back{background:repeating-linear-gradient(45deg,#4a0e15 0 10px,#3a0a11 10px 20px);border:2px solid var(--ember)}
 .back b{font-family:Cinzel,serif;font-size:22px}
 .front{background:#f7ebe6;color:#2a0508;transform:rotateY(180deg);font-size:19px;font-weight:600}
+.front .from{font-size:13px;font-weight:600;color:#7a2a1a;margin-top:10px}
 .pause{position:fixed;inset:0;z-index:50;background:#0b0204f0;display:none;place-items:center;text-align:center;padding:24px}
 .pause.on{display:grid}
 .pause p{font-family:Cinzel,serif;font-size:clamp(30px,6vw,48px);margin:0 0 16px}
@@ -181,7 +182,7 @@ body.gm #prevScene,body.gm #nextScene{display:none}
 .steam{animation:steam 3s ease-in-out infinite}@keyframes steam{50%{opacity:.4;transform:translateY(-10px)}}
 @media(max-width:800px){.tbl{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}.tside{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:760px){.sheets,.lower,.sheets.duo{grid-template-columns:minmax(0,1fr)}.top button{min-height:40px;padding:6px 11px;font-size:14px}#sceneName{flex:1 1 100%;order:-1;font-size:15px}}
-@media(max-width:420px){.addcard{grid-template-columns:minmax(0,1fr) auto}.addcard button{grid-column:1/-1}}
+@media(max-width:520px){.addcard{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addcard input{grid-column:1/-1}.addcard button{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -219,6 +220,7 @@ body.gm #prevScene,body.gm #nextScene{display:none}
       <form class="addcard" id="addForm">
         <input id="cardText" placeholder="Write a card…" aria-label="Card text" maxlength="200">
         <select id="cardTier" aria-label="Heat"><option value="1">1 flame</option><option value="2">2 flames</option><option value="3">3 flames</option></select>
+        <select id="cardBy" aria-label="Written by"></select>
         <button class="hot" type="submit">Add</button>
       </form>
       <p class="note" id="deckNote"></p>
@@ -304,8 +306,8 @@ async function join(name,pass,me,copy){
   R={id,key,ref,uid,name:name.trim(),code:id.slice(0,6).toUpperCase(),n:1,conn:false,err:''};RD=[];
   const pres=ref.child('presence/'+uid);pres.onDisconnect().remove();await pres.set(Date.now());
   S.room={name:name.trim(),pass,me};save();
-  if(created){for(const [t,f] of SAMPLE)ref.child('deck').push({f,...await enc(key,t),by:uid,used:false})}
-  if(copy){for(const c of S.deck.filter(c=>!c.sample))ref.child('deck').push({f:c.f,...await enc(key,c.t),by:uid,used:false})}
+  if(created){for(const [t,f] of SAMPLE)ref.child('deck').push({f,...await enc(key,t),by:uid,used:false,w:me})}
+  if(copy){for(const c of S.deck.filter(c=>!c.sample&&(c.w==null||c.w===me)))ref.child('deck').push({f:c.f,...await enc(key,c.t),by:uid,used:false,w:me})}
   listen();
   return {created,taken:prevOwner&&prevOwner!==uid};
 }
@@ -329,7 +331,7 @@ function listen(){
   },E);
   ref.child('scene').on('value',snap=>{const v=+snap.val()||0;if(v!==S.scene){S.scene=v;render()}},E);
   const d=ref.child('deck');
-  d.on('child_added',async snap=>{const v=snap.val();if(!v||!R)return;const t=await dec(R.key,v);if(t==null)return;if(RD.some(c=>c.id===snap.key))return;RD.push({id:snap.key,t,f:+v.f||1,used:!!v.used,by:v.by});renderDeck()},E);
+  d.on('child_added',async snap=>{const v=snap.val();if(!v||!R)return;const t=await dec(R.key,v);if(t==null)return;if(RD.some(c=>c.id===snap.key))return;RD.push({id:snap.key,t,f:+v.f||1,used:!!v.used,by:v.by,w:v.w!=null?+v.w:null});renderDeck()},E);
   d.on('child_changed',snap=>{const c=RD.find(c=>c.id===snap.key);if(c){c.used=!!snap.val()?.used;renderDeck()}},E);
   d.on('child_removed',snap=>{RD=RD.filter(c=>c.id!==snap.key);renderDeck()},E);
   ref.child('pause').on('value',s=>$('pause').classList.toggle('on',!!s.val()),E);
@@ -453,11 +455,15 @@ function renderSheets(){
 }
 function renderDeck(){
   const D=deck();
-  $('tiers').innerHTML=[1,2,3].map(f=>{const all=D.filter(c=>c.f===f);const left=all.filter(c=>!c.used).length;return `<div class="tier"><b>${all.length}</b><span class="flames">${fl(f)}</span><div class="note">${left} unplayed</div></div>`}).join('');
-  const mine=online()?D.filter(c=>c.by===R.uid):D;
+  const nm=S.heroes.map(h=>h.name);
+  $('tiers').innerHTML=[1,2,3].map(f=>{const all=D.filter(c=>c.f===f);const left=all.filter(c=>!c.used).length;
+    const split=f>1?`<div class="note">for ${esc(nm[0])}: ${all.filter(c=>writer(c)===1).length} · for ${esc(nm[1])}: ${all.filter(c=>writer(c)===0).length}</div>`:`<div class="note">shared pile</div>`;
+    return `<div class="tier"><b>${all.length}</b><span class="flames">${fl(f)}</span><div class="note">${left} unplayed</div>${split}</div>`}).join('');
+  const by=$('cardBy');by.hidden=online();if(!online()){const v=S.lastBy??0;by.innerHTML=nm.map((n,k)=>`<option value="${k}" ${k===v?'selected':''}>by ${esc(n)}</option>`).join('')}
+  const mine=online()?D.filter(c=>writer(c)===ME()||c.by===R.uid):D;
   const theirs=D.length-mine.length;
-  $('deckNote').textContent=online()?`Shared deck in room "${R.name}". You see only the cards you wrote${theirs?`; your partner has ${theirs} secret card${theirs>1?'s':''} in the pool`:''}.`:'Cards stay face down. Each of you adds yours in secret; the list stays hidden unless you open it.';
-  $('list').innerHTML=mine.length?mine.map(c=>`<div class="item"><span><span class="flames">${fl(c.f)}</span> ${esc(c.t)}${c.sample?' <span class="note">(sample)</span>':''}</span><button data-act="del" data-i="${D.indexOf(c)}">Remove</button></div>`).join(''):'<p class="note">No cards of yours yet.</p>';
+  $('deckNote').textContent=(online()?`You see only the cards you wrote${theirs?`; your partner has ${theirs} secret card${theirs>1?'s':''}`:''}. `:'Pick who wrote each card. ')+'1-flame cards are shared; 2- and 3-flame cards you write can only be drawn by your partner.';
+  $('list').innerHTML=mine.length?mine.map(c=>`<div class="item"><span><span class="flames">${fl(c.f)}</span> ${esc(c.t)}${c.sample?' <span class="note">(sample)</span>':''}${c.f>1&&writer(c)!=null?` <span class="note">(for ${esc(nm[1-writer(c)])})</span>`:''}</span><button data-act="del" data-i="${D.indexOf(c)}">Remove</button></div>`).join(''):'<p class="note">No cards of yours yet.</p>';
   $('log').innerHTML=S.log.map(m=>`<div>${esc(m)}</div>`).join('');
 }
 function render(){
@@ -516,9 +522,11 @@ const getRoll=(label,n,s,m)=>S.mode==='own'?askRoll(label,n,s,m):bigRoll({n,s,m,
 function modal(html){$('layer').innerHTML=`<div class="veil"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`}
 const close=()=>{$('layer').innerHTML=''};
 
-function draw(f,max){
+function writer(c){if(c.w!=null)return c.w;if(online()&&c.by)return c.by===R.uid?ME():1-ME();return null}
+const okFor=(c,forHero)=>c.f===1||forHero==null||writer(c)==null||writer(c)===1-forHero;
+function draw(f,max,forHero){
   const D=deck();
-  let pool=D.filter(c=>(max?c.f<=f:c.f===f));
+  let pool=D.filter(c=>(max?c.f<=f:c.f===f)&&okFor(c,forHero));
   if(!pool.length)return null;
   let fr=pool.filter(c=>!c.used);
   if(!fr.length){pool.forEach(c=>c.used=false);fr=pool;if(R){const u={};pool.forEach(c=>u[c.id+'/used']=false);R.ref.child('deck').update(u).catch(fbErr)}}
@@ -527,12 +535,13 @@ function draw(f,max){
   save();renderDeck();return c;
 }
 function cardHTML(c,title,btns){
-  return `<h2>${esc(title)}</h2><div class="card" id="flip"><div class="in"><div class="face back"><b>${fl(c.f)}</b></div><div class="face front">${esc(c.t)}</div></div></div><div class="row">${btns}</div>`;
+  const w=writer(c);const from=c.f>1&&w!=null?`<div class="from">From ${esc(S.heroes[w].name)}, for ${esc(S.heroes[1-w].name)}</div>`:'';
+  return `<h2>${esc(title)}</h2><div class="card" id="flip"><div class="in"><div class="face back"><b>${fl(c.f)}</b></div><div class="face front"><div>${esc(c.t)}${from}</div></div></div></div><div class="row">${btns}</div>`;
 }
 let pending=null;
 function recharge(i){
   const h=S.heroes[i];
-  modal(`<h2>${esc(h.name)} recharges</h2><p class="note">Pick the heat. ${esc(S.heroes[1-i].name)} draws the card. In a fight this costs both heroes' actions.</p>
+  modal(`<h2>${esc(h.name)} recharges</h2><p class="note">Pick the heat. 1 flame comes from the shared pile. 2 and 3 flames are cards ${esc(S.heroes[1-i].name)} wrote for you. In a fight this costs both heroes' actions.</p>
   <div class="abil" style="grid-template-columns:minmax(0,1fr)">
    <button data-act="rt" data-h="${i}" data-f="1">✦ 1 flame<span>1 layer or 2 mana · any time</span></button>
    <button data-act="rt" data-h="${i}" data-f="2" ${h.u2?'disabled':''}>✦✦ 2 flames<span>2 layers or 4 mana · once per scene${h.u2?' (used)':''}</span></button>
@@ -540,8 +549,8 @@ function recharge(i){
   </div><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);
 }
 function drawRecharge(i,f){
-  const c=draw(f);const h=S.heroes[i];
-  if(!c){modal(`<h2>No ${f}-flame cards</h2><p class="note">Add some to the deck first.</p><button data-act="close">OK</button>`);return}
+  const c=draw(f,false,i);const h=S.heroes[i];
+  if(!c){modal(`<h2>No ${f}-flame cards</h2><p class="note">${f===1?'Add some 1-flame cards to the shared pile first.':`${esc(S.heroes[1-i].name)} hasn't written any ${f}-flame cards for ${esc(h.name)} yet.`}</p><button data-act="close">OK</button>`);return}
   pending={i,f};
   const btn=f===3?`<button class="hot" data-act="done" data-r="all">We did it</button>`:`<button class="hot" data-act="done" data-r="layer">Done: ${f} layer${f>1?'s':''}</button><button class="cool" data-act="done" data-r="mana">Done: ${f*2} mana</button>`;
   modal(cardHTML(c,`${h.name}'s Recharge`,btn+`<button data-act="rt" data-h="${i}" data-f="${f}">Skip, draw again</button>`));
@@ -556,7 +565,7 @@ function finish(r){
   afterRecharge(i);
 }
 function forfeit(i){
-  const max=S.scene<2?1:S.scene<4?2:3;const c=draw(max,true);const h=S.heroes[i];
+  const max=S.scene<2?1:S.scene<4?2:3;const c=draw(max,true,i);const h=S.heroes[i];
   if(!c){modal(`<h2>The deck is empty</h2><p class="note">Add cards first.</p><button data-act="close">OK</button>`);return}
   log(`${h.name} drew a forfeit`);
   modal(cardHTML(c,`${h.name}'s forfeit`,`<button class="hot" data-act="close">Done</button><button data-act="forfeit" data-h="${i}">Too much, draw again</button>`));
@@ -858,7 +867,7 @@ async function gm(b){
   if(g==='drink'){drinkModal(i,true);return}
   if(g==='end'){await act(A=>{addLog(A,`${S.heroes[i].name} holds their ground.`);endTurn(A)});return}
   if(g==='drive'){driveFoes();return}
-  if(g==='reward'){const c=draw(3);if(!c){modal(`<h2>No 3-flame cards</h2><p class="note">Add some to the deck.</p><button data-act="close">OK</button>`);return}modal(cardHTML(c,'Your reward',`<button class="hot" data-act="close">Done</button>`));setTimeout(()=>$('flip')?.classList.add('flip'),250);return}
+  if(g==='reward'){const c=draw(3,false,i);if(!c){modal(`<h2>No 3-flame cards</h2><p class="note">Add some to the deck.</p><button data-act="close">OK</button>`);return}modal(cardHTML(c,'Your reward',`<button class="hot" data-act="close">Done</button>`));setTimeout(()=>$('flip')?.classList.add('flip'),250);return}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-gm]');if(!b||b.disabled)return;gm(b).catch(err=>{console.error(err);banner('Something went wrong: '+(err?.message||err))})});
 function afterRecharge(i){
@@ -873,7 +882,7 @@ function renderStory(){
   const A=ADV,st=stepOf(A),sc=STORY[Math.min(A.sc,STORY.length-1)];
   const me=ME();
   let body='',acts='';
-  if(A.done||!st){body=`<p class="read">${esc(st?.text||'')}</p><p>You beat the Ember Wyrm and the vault is yours. Each of you draws a 3-flame reward card for the other.</p>`;acts=`<button class="hot" data-gm="reward">Draw my reward card</button><button data-gm="restart">Play again</button>`}
+  if(A.done||!st){body=`<p class="read">${esc(st?.text||'')}</p><p>You beat the Ember Wyrm and the vault is yours. Each of you draws a 3-flame reward card your partner wrote for you.</p>`;acts=(online()?`<button class="hot" data-gm="reward" data-i="${me}">Draw my reward card</button>`:[0,1].map(k=>`<button class="hot" data-gm="reward" data-i="${k}">${esc(S.heroes[k].name)}'s reward</button>`).join(''))+`<button data-gm="restart">Play again</button>`}
   else if(st.t==='fight'){
     const foes=A.foes.map((f,j)=>`<div class="foe${f.hp<=0?' dead':''}${foeTurn(A)===j?' now':''}"><span>${esc(f.n)}</span><div class="bar"><i style="width:${Math.round(f.hp/f.max*100)}%"></i></div><b>${f.hp}/${f.max}</b></div>`).join('');
     body=`<p>${esc(st.text)}</p><div class="foes">${foes}</div>`;
@@ -1226,7 +1235,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.12.0';
+const APPV='1.13.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
@@ -1243,7 +1252,7 @@ function howTo(){modal(`<h2>How to play</h2>
 <p><b>Mana.</b> Special abilities cost mana. Mana never comes back on its own.</p>
 <p><b>Recharge.</b> The only way to get layers or mana back. Your partner draws a card from the deck and you two do what it says. 1 flame: 1 layer or 2 mana. 2 flames: 2 layers or 4 mana, once per scene. 3 flames: all mana and 2 layers, once per game. In a fight it costs both of your turns.</p>
 <p><b>Going down.</b> At 0 layers your partner draws you a forfeit. They can spend a turn on a Kiss of Life to bring you back, once per scene.</p>
-<p><b>The deck.</b> Each of you writes cards in secret and marks them 1 to 3 flames for heat. Cards are hidden from your partner and encrypted when you play online.</p>
+<p><b>The deck.</b> Each of you writes cards in secret and marks them 1 to 3 flames for heat. 1-flame cards go in a shared pile anyone can draw. 2- and 3-flame cards are personal: the ones you write can only be drawn by your partner, so write them for them. Cards are hidden and encrypted online.</p>
 <p><b>Drinking option.</b> Off by default; turn it on in the Menu. A shot gives +3 HP or +1 mana, weaker than a 1-flame card but it only costs your bonus action. One per scene, 5 per game. Any drink works.</p>
 <p><b>Pause.</b> Either of you can hit Pause at any time to stop, talk, or skip a card. No questions asked.</p>
 <p><b>Playing on two phones.</b> Tap Play online, create a room and send the invite. Each phone runs one hero.</p>
@@ -1302,8 +1311,10 @@ $('menuBtn').onclick=menu;
 $('onlineBtn').onclick=()=>onlineModal();
 addEventListener('hashchange',checkInvite);
 $('addForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('cardText').value.trim();if(!t)return;const f=+$('cardTier').value;$('cardText').value='';
-  if(R){try{await R.ref.child('deck').push({f,...await enc(R.key,t),by:R.uid,used:false});banner('Card added to the shared deck, face down.',true)}catch(err){banner('Could not add the card. Check your connection.')}}
-  else{S.deck.push({t,f,used:false});render();banner('Card added, face down.',true)}});
+  const who=online()?ME():+$('cardBy').value;S.lastBy=who;
+  const msg=f===1?'1-flame card added to the shared pile.':`${f}-flame card added. Only ${S.heroes[1-who].name} can draw it.`;
+  if(R){try{await R.ref.child('deck').push({f,...await enc(R.key,t),by:R.uid,used:false,w:who});banner(msg,true)}catch(err){banner('Could not add the card. Check your connection.')}}
+  else{S.deck.push({t,f,used:false,w:who});render();banner(msg,true)}});
 $('showList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('showList').textContent=l.hidden?'Show my cards':'Hide my cards'};
 $('prevScene').onclick=()=>{if(S.scene>0){S.scene--;render();pushScene()}};
 $('nextScene').onclick=()=>{if(S.scene<4){S.scene++;S.heroes.forEach(h=>{h.u2=false;h.kiss=false;h.dr=0});log(`Scene ${S.scene+1} begins`);render();pushScene();pushHero(0,1);banner(`Scene ${S.scene+1}: ${SCENES[S.scene]}`,true)}};
