@@ -297,37 +297,70 @@ function leave(){
   if(S.local){S.heroes=S.local.heroes;S.scene=S.local.scene}
   delete S.room;delete S.local;save();render();
 }
-function onlineModal(){
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function genCode(){const r=crypto.getRandomValues(new Uint8Array(12));let c='';r.forEach((x,i)=>{c+=ALPH[x%32];if(i===3||i===7)c+='-'});return c}
+function normCode(v){const t=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(t.length!==12)return null;return t.slice(0,4)+'-'+t.slice(4,8)+'-'+t.slice(8)}
+const isInvite=()=>S.room&&S.room.name===S.room.pass&&/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(S.room.name);
+const inviteURL=c=>location.origin+location.pathname+'#invite='+c;
+async function shareInvite(){
+  const c=S.room.name,url=inviteURL(c),text=`Join my Strip Dungeon game. Open ${url} or tap Play online and enter code ${c}`;
+  if(navigator.share){try{await navigator.share({title:'Strip Dungeon invite',text});return}catch(e){if(e?.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);banner('Invite copied. Paste it in a text to your partner.',true)}catch(e){banner('Copy failed. Read the code out loud instead.')}
+}
+function onlineModal(prefill){
   if(R){
-    modal(`<h2>Room: ${esc(R.name)}</h2><p class="note">You're playing <b>${esc(S.heroes[ME()].name)}</b> on this phone. Cards in this room are encrypted with your passphrase.</p>
-    <div class="tiers" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="tier"><b>${esc(R.code)}</b><div class="note">Room code</div></div><div class="tier"><b>${R.n}</b><div class="note">Phones here</div></div><div class="tier"><b style="font-size:18px;line-height:39px">${R.conn?'Online':'Offline'}</b><div class="note">Connection</div></div></div>
-    <p class="note">Both phones must show the same room code. Different codes mean the name or passphrase doesn't match: leave and rejoin with the exact same passphrase.</p>${R.err?`<p class="note" style="color:var(--ember2)">Last problem: ${esc(R.err)}</p>`:''}<div class="row"><button class="cool" data-act="swap">Switch to ${esc(S.heroes[1-ME()].name)}</button><button class="hot" data-act="leave">Leave room</button><button data-act="close">Close</button></div>`);
+    const inv=isInvite();
+    modal(`<h2>Your room</h2><p class="note">You're playing <b>${esc(S.heroes[ME()].name)}</b> on this phone. Cards in this room are encrypted with ${inv?'the invite code':'your passphrase'}.</p>
+    ${inv?`<div class="tier" style="margin:10px 0"><div class="note">Invite code</div><b style="font-size:clamp(22px,7vw,30px);letter-spacing:.04em">${esc(S.room.name)}</b></div><div class="row" style="margin-bottom:10px"><button class="hot" data-act="invite">Send invite</button></div>`:`<p class="note">Your partner joins with the same room name and passphrase.</p>`}
+    <div class="tiers" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="tier"><b style="font-size:19px;line-height:39px">${esc(R.code)}</b><div class="note">Room check</div></div><div class="tier"><b>${R.n}</b><div class="note">Phones here</div></div><div class="tier"><b style="font-size:18px;line-height:39px">${R.conn?'Online':'Offline'}</b><div class="note">Connection</div></div></div>
+    <p class="note">Both phones should show the same room check and 2 phones.</p>${R.err?`<p class="note" style="color:var(--ember2)">Last problem: ${esc(R.err)}</p>`:''}
+    <div class="row"><button class="cool" data-act="swap">Switch to ${esc(S.heroes[1-ME()].name)}</button><button data-act="leave">Leave room</button><button data-act="wipe">Delete room</button><button data-act="close">Close</button></div>`);
     return;
   }
   const n=S.deck.filter(c=>!c.sample).length;
-  modal(`<h2>Play online</h2><p class="note">Both phones join the same room name and passphrase. Each phone runs one hero, and you share one deck.</p>
-  <form id="joinF" style="display:grid;gap:10px">
-    <label class="note" for="rName">Room name</label><input id="rName" required maxlength="40" autocomplete="off" value="${esc(S.lastRoom||'')}">
-    <label class="note" for="rPass">Passphrase (at least 8 characters)</label><input id="rPass" type="password" required minlength="8" autocomplete="off">
+  modal(`<h2>Play online</h2><p class="note">Each phone runs one hero, and you share one deck. One of you creates a room and sends the invite; the other joins with it.</p>
+  <div style="display:grid;gap:10px">
     <div class="note">This phone plays</div>
     <div class="seg" id="heroPick"><button type="button" data-pick="0" class="on">Fighter</button><button type="button" data-pick="1">Cleric</button></div>
     <label class="note" for="rHero">Your character's name</label><input id="rHero" maxlength="24" autocomplete="off" value="${esc(S.heroes[0].name)}">
     ${n?`<label class="row note" style="gap:8px"><input type="checkbox" id="rCopy" checked style="width:22px;height:22px"> Add my ${n} card${n>1?'s':''} from this phone to the room</label>`:''}
+    <button class="hot" id="createGo">Create a new room</button>
+    <form id="codeF" class="row"><input id="rCode" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1 1 180px;letter-spacing:.05em" aria-label="Invite code" value="${esc(prefill||'')}"><button class="cool" type="submit" id="codeGo">Join with code</button></form>
+    <details><summary class="note" style="cursor:pointer;min-height:32px">Use a room name and passphrase instead</summary>
+      <form id="joinF" style="display:grid;gap:10px;margin-top:8px">
+        <label class="note" for="rName">Room name</label><input id="rName" maxlength="40" autocomplete="off" value="${esc(S.lastRoom&&!/^[A-Z0-9]{4}-/.test(S.lastRoom)?S.lastRoom:'')}">
+        <label class="note" for="rPass">Passphrase (at least 8 characters)</label><input id="rPass" type="password" minlength="8" autocomplete="off">
+        <button type="submit" id="joinGo">Join room</button>
+      </form></details>
     <p class="note" id="joinErr" style="color:var(--ember2)"></p>
-    <div class="row"><button class="hot" type="submit" id="joinGo">Join room</button><button type="button" data-act="close">Cancel</button></div>
-  </form>`);
+    <div class="row"><button type="button" data-act="close">Cancel</button></div>
+  </div>`);
   let pick=0;
   $('heroPick').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;pick=+b.dataset.pick;[...$('heroPick').children].forEach(x=>x.classList.toggle('on',x===b));$('rHero').value=S.heroes[pick].name};
-  $('joinF').onsubmit=async e=>{
-    e.preventDefault();const name=$('rName').value.trim(),pass=$('rPass').value;
-    if(!name||pass.length<8){$('joinErr').textContent='Pick a room name and a passphrase of 8+ characters.';return}
-    $('joinGo').disabled=true;$('joinGo').textContent='Joining…';
+  const go=async(name,pass,btn,label)=>{
+    btn.disabled=true;const old=btn.textContent;btn.textContent=label;$('joinErr').textContent='';
     const hn=$('rHero').value.trim();
-    try{const r=await join(name,pass,pick,!!$('rCopy')?.checked);S.lastRoom=name;if(hn){S.heroes[pick].name=hn;pushHero(pick)}save();close();render();
-      banner(r.created?`New room created (code ${R.code}). Your partner joins with the same name and passphrase.`:`Joined room ${R.code} as ${S.heroes[pick].name}.`,true);
+    try{const r=await join(name,pass,pick,!!$('rCopy')?.checked);S.lastRoom=name;if(hn){S.heroes[pick].name=hn;pushHero(pick)}save();
       if(r.taken)setTimeout(()=>banner(`Heads up: another phone was playing ${S.heroes[pick].name}. This phone has it now.`),2800);
-    }catch(err){$('joinErr').textContent='Could not join: '+(err?.message||'check your connection');$('joinGo').disabled=false;$('joinGo').textContent='Join room'}
+      return r;
+    }catch(err){$('joinErr').textContent='Could not join: '+(err?.message||'check your connection');btn.disabled=false;btn.textContent=old;return null}
   };
+  $('createGo').onclick=async()=>{const c=genCode();const r=await go(c,c,$('createGo'),'Creating…');if(r){render();onlineModal();banner('Room created. Tap Send invite.',true)}};
+  $('codeF').onsubmit=async e=>{e.preventDefault();const c=normCode($('rCode').value);if(!c){$('joinErr').textContent='Invite codes are 12 letters and numbers, like K7QM-2XPA-9RTD.';return}
+    const r=await go(c,c,$('codeGo'),'Joining…');if(!r)return;close();render();
+    banner(r.created?'That code started an empty room. Double-check it with your partner.':`Joined as ${S.heroes[pick].name}.`,!r.created)};
+  $('joinF').onsubmit=async e=>{e.preventDefault();const name=$('rName').value.trim(),pass=$('rPass').value;
+    if(!name||pass.trim().length<8){$('joinErr').textContent='Pick a room name and a passphrase of 8+ characters.';return}
+    const r=await go(name,pass,$('joinGo'),'Joining…');if(!r)return;close();render();
+    banner(r.created?`New room created (check ${R.code}). Your partner joins with the same name and passphrase.`:`Joined room ${R.code} as ${S.heroes[pick].name}.`,true)};
+}
+function checkInvite(){
+  const m=location.hash.match(/^#invite=([A-Za-z0-9-]+)/);if(!m)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  const c=normCode(m[1]);if(!c)return;
+  if(R&&S.room?.name===c){banner("You're already in this room.",true);return}
+  if(R){modal(`<h2>Switch rooms?</h2><p class="note">This invite is for a different room. Leave your current one and join it?</p><div class="row"><button class="hot" id="swRoom">Leave and join</button><button data-act="close">Not now</button></div>`);$('swRoom').onclick=()=>{close();leave();onlineModal(c)};return}
+  onlineModal(c);banner('Pick your hero, then tap Join with code.',true);
 }
 
 /* ---------- ui ---------- */
@@ -502,6 +535,9 @@ document.addEventListener('click',e=>{
   else if(a==='forfeit')forfeit(i);
   else if(a==='kiss'){const h=S.heroes[i];h.kiss=true;const reviver=S.heroes[1-i];const v=(1-i)===1?12:6;setHP(i,v,`revived by ${reviver.name}'s Kiss of Life`);banner(`${reviver.name}'s Kiss of Life! ${h.name} is back with ${v/6} layer${v>6?'s':''}.`,true)}
   else if(a==='del'){const D=deck(),c=D[+b.dataset.i];if(!c)return;if(R){R.ref.child('deck/'+c.id).remove().catch(fbErr)}else{S.deck.splice(+b.dataset.i,1);render()}}
+  else if(a==='invite')shareInvite();
+  else if(a==='wipe'){modal(`<h2>Delete this room?</h2><p class="note">Removes the room, both heroes and every card in it for both phones. This can't be undone.</p><div class="row"><button class="hot" data-act="wipeGo">Delete room</button><button data-act="close">Cancel</button></div>`)}
+  else if(a==='wipeGo'){const ref=R.ref;close();leave();ref.remove().then(()=>banner('Room deleted.',true)).catch(fbErr)}
   else if(a==='leave'){close();leave();banner('Left the room. Back to a one-phone game.',true)}
   else if(a==='swap'){const me=1-S.room.me;S.room.me=me;save();R.ref.child('heroes/'+me+'/owner').set(R.uid).catch(fbErr);close();render();banner(`This phone now plays ${S.heroes[me].name}.`,true)}
   else if(a==='close')close();
@@ -515,7 +551,8 @@ function applyMode(){const own=S.mode==='own';$('modeBtn').textContent=own?'Dice
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Dice button at the top.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save()});
 $('modeBtn').onclick=pickMode;
-$('onlineBtn').onclick=onlineModal;
+$('onlineBtn').onclick=()=>onlineModal();
+addEventListener('hashchange',checkInvite);
 $('addForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('cardText').value.trim();if(!t)return;const f=+$('cardTier').value;$('cardText').value='';
   if(R){try{await R.ref.child('deck').push({f,...await enc(R.key,t),by:R.uid,used:false});banner('Card added to the shared deck, face down.',true)}catch(err){banner('Could not add the card. Check your connection.')}}
   else{S.deck.push({t,f,used:false});render();banner('Card added, face down.',true)}});
@@ -530,8 +567,9 @@ document.addEventListener('click',e=>{if(e.target.id!=='confirmReset')return;
   else{const d=S.deck.map(c=>({...c,used:false}));const keep={mode:S.mode,lastRoom:S.lastRoom};S=fresh();S.deck=d;Object.assign(S,keep)}
   close();render();applyMode();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
-render();applyMode();if(!S.mode)pickMode();
-if(S.room){join(S.room.name,S.room.pass,S.room.me,false).then(()=>render()).catch(()=>{banner("Couldn't reach your room. Playing on this phone for now.")})}
+render();applyMode();if(!S.mode&&!/^#invite=/.test(location.hash))pickMode();
+const rejoin=S.room?join(S.room.name,S.room.pass,S.room.me,false).then(()=>render()).catch(()=>{banner("Couldn't reach your room. Playing on this phone for now.")}):Promise.resolve();
+rejoin.finally(()=>{checkInvite();if(!S.mode&&!$('layer').innerHTML)pickMode()});
 }
 </script>
 <script>
