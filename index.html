@@ -158,7 +158,7 @@ button.small{min-height:36px;padding:4px 10px;font-size:13px}
 .glog li:first-child{color:var(--ink)}
 .modal p{margin:8px 0}
 textarea{width:100%;resize:vertical}
-.narr{font-family:Cinzel,Georgia,serif;font-size:18px;line-height:1.45;color:#f3d9b0;background:#1d070c;border:1px solid #7a3a2a;border-radius:12px;padding:12px 14px}
+.narr{font-style:italic;font-size:16px;line-height:1.5;color:#f3d9b0;background:#1d070c;border:1px solid #7a3a2a;border-radius:12px;padding:12px 14px}
 .tnarr{font-family:Cinzel,Georgia,serif;font-size:clamp(17px,1.4vw,24px);line-height:1.4;color:#f3d9b0}
 .vlist{display:grid;gap:6px}.vrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px}.vrow.on{border-color:var(--ember)}
 .fix{margin-top:8px}.fix summary{min-height:32px;cursor:pointer}
@@ -809,7 +809,7 @@ function voiceWatch(A){
 function commitAdv(A){
   const prevLn=ADV?.ln||0;
   A.seq=(A.seq||0)+1;A.t=Date.now();ADV=A;
-  if(S.ai!==false&&(A.ln||0)>prevLn)narrate(A.log.slice(0,Math.min(A.ln-prevLn,8)).reverse(),A.ln,A.sc);
+  if(S.ai!==false&&(A.ln||0)>prevLn){const ev=A.log.slice(0,Math.min(A.ln-prevLn,8)).reverse().filter(m=>m!=='The adventure begins.');if(ev.length)narrate(ev,A.ln,A.sc)}
   if(R)R.ref.child('adv').set(JSON.parse(JSON.stringify(A))).catch(fbErr);
   else S.adv=A;
   save();renderStory();renderSheets();
@@ -1396,7 +1396,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.20.1';
+const APPV='1.20.2';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
