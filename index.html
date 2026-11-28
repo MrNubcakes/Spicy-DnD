@@ -684,8 +684,8 @@ function speakDevice(text){
     setTimeout(res,Math.max(4000,text.length*90));
   });
 }
-const DM_VOICES=[['odysseus','Odysseus','male storyteller'],['pluto','Pluto','deep, calm narrator'],['zeus','Zeus','commanding'],['orion','Orion','bold, authoritative'],['orpheus','Orpheus','smooth'],['draco','Draco','assertive'],['helena','Helena','female, raspy'],['delia','Delia','female, calm']];
-const voiceName=()=>DM_VOICES.some(v=>v[0]===S.voiceName)?S.voiceName:'odysseus';
+const DM_VOICES=[['draco','Draco','assertive (default)'],['odysseus','Odysseus','male storyteller'],['pluto','Pluto','deep, calm narrator'],['zeus','Zeus','commanding'],['orion','Orion','bold, authoritative'],['orpheus','Orpheus','smooth'],['helena','Helena','female, raspy'],['delia','Delia','female, calm']];
+const voiceName=()=>DM_VOICES.some(v=>v[0]===S.voiceName)?S.voiceName:'draco';
 const ttsURL=(t,v)=>`${NARR_URL}/speak?v=${encodeURIComponent(v||voiceName())}&t=${encodeURIComponent(t)}`;
 function chunks(text){
   const ss=String(text).replace(/\s+/g,' ').trim().split(/(?<=[.!?…])\s+/);const out=[];let cur='';
@@ -1340,7 +1340,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.16.0';
+const APPV='1.16.1';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
