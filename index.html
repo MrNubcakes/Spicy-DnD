@@ -159,6 +159,25 @@ button.small{min-height:36px;padding:4px 10px;font-size:13px}
 textarea{width:100%;resize:vertical}
 .fix{margin-top:8px}.fix summary{min-height:32px;cursor:pointer}
 body.gm #prevScene,body.gm #nextScene{display:none}
+.tablemode>header,.tablemode>main{display:none}
+.tbl{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,24vw);background:#0b0204}
+.tmap{position:relative;min-height:0}.tmap svg{position:absolute;inset:0;width:100%;height:100%}
+.tside{padding:clamp(14px,2vw,28px);overflow:auto;border-left:1px solid var(--line);background:#1d070c}
+.tside h2{font-size:clamp(20px,2vw,34px);color:#f3d9b0;margin:0 0 10px}
+.tturn{font-size:clamp(18px,1.6vw,28px);color:#f0c96a;font-weight:700;margin:6px 0 14px}
+.thero{display:grid;gap:10px;margin-bottom:14px}.thero div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:clamp(16px,1.3vw,22px)}
+.thero span{color:var(--ember);letter-spacing:3px}.thero small{color:var(--mana)}
+.tread{font-style:italic;color:#f3e3bf;font-size:clamp(15px,1.2vw,20px)}
+.tlog{padding-left:20px;font-size:clamp(14px,1.05vw,18px);color:var(--dim)}.tlog li:first-child{color:var(--ink)}
+.tfs{position:fixed;right:12px;bottom:12px;opacity:.6}
+.mlab{fill:#d8c2a8;font:600 28px Inter,sans-serif;opacity:.7}
+.tini{fill:#fff4dc;font:800 44px Cinzel,serif;text-anchor:middle}
+.tname{fill:#f7ebe6;font:700 26px Inter,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0b0204;stroke-width:6px}
+.tok{transition:opacity .4s}.tok.hit{animation:thit .5s}
+@keyframes thit{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}}
+.glow{animation:glow 1.4s ease-in-out infinite}@keyframes glow{50%{opacity:.35}}
+.steam{animation:steam 3s ease-in-out infinite}@keyframes steam{50%{opacity:.4;transform:translateY(-10px)}}
+@media(max-width:800px){.tbl{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}.tside{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:760px){.sheets,.lower,.sheets.duo{grid-template-columns:minmax(0,1fr)}.top button{min-height:40px;padding:6px 11px;font-size:14px}#sceneName{flex:1 1 100%;order:-1;font-size:15px}}
 @media(max-width:420px){.addcard{grid-template-columns:minmax(0,1fr) auto}.addcard button{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -336,7 +355,7 @@ function onlineModal(prefill){
   if(R){
     const inv=isInvite();
     modal(`<h2>Your room</h2><p class="note">You're playing <b>${esc(S.heroes[ME()].name)}</b> on this phone. Cards in this room are encrypted with ${inv?'the invite code':'your passphrase'}.</p>
-    ${inv?`<div class="tier" style="margin:10px 0"><div class="note">Invite code</div><b style="font-size:clamp(22px,7vw,30px);letter-spacing:.04em">${esc(S.room.name)}</b></div><div class="row" style="margin-bottom:10px"><button class="hot" data-act="invite">Send invite</button></div>`:`<p class="note">Your partner joins with the same room name and passphrase.</p>`}
+    ${inv?`<div class="tier" style="margin:10px 0"><div class="note">Invite code</div><b style="font-size:clamp(22px,7vw,30px);letter-spacing:.04em">${esc(S.room.name)}</b></div><div class="row" style="margin-bottom:10px"><button class="hot" data-act="invite">Send invite</button><button class="cool" data-act="tablelink">Table view for a TV</button></div>`:`<p class="note">Your partner joins with the same room name and passphrase.</p>`}
     <div class="tiers" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="tier"><b style="font-size:19px;line-height:39px">${esc(R.code)}</b><div class="note">Room check</div></div><div class="tier"><b>${R.n}</b><div class="note">Phones here</div></div><div class="tier"><b style="font-size:18px;line-height:39px">${R.conn?'Online':'Offline'}</b><div class="note">Connection</div></div></div>
     <p class="note">Both phones should show the same room check and 2 phones.</p>${R.err?`<p class="note" style="color:var(--ember2)">Last problem: ${esc(R.err)}</p>`:''}
     <div class="row"><button class="cool" data-act="swap">Switch to ${esc(S.heroes[1-ME()].name)}</button><button data-act="leave">Leave room</button><button data-act="wipe">Delete room</button><button data-act="close">Close</button></div>`);
@@ -477,6 +496,7 @@ function bigRoll({n=1,s=20,m=0,label='Roll',dc=null,adv=0}){
       if(nat===20){v.textContent='Critical Success';v.className='rverdict win on'}
       else if(nat===1){v.textContent='Critical Failure';v.className='rverdict lose on'}
       else if(dc){const ok=total>=dc;v.textContent=ok?'Success':'Failure';v.className='rverdict on '+(ok?'win':'lose')}
+      broadcastRoll({label,total,nat,dc,verdict:v.textContent||''});
       $('rgo').hidden=false;$('rgo').focus();
       $('rgo').onclick=()=>{$('rollLayer').innerHTML='';$('result').textContent=total;$('hist').textContent=`${label}: ${fmt(n,s,m)} → ${total}`;res(total)};
     }
@@ -486,7 +506,7 @@ function askRoll(label,n,s,m){
   return new Promise(res=>{
     modal(`<h2>${esc(label)}</h2><p class="note">Roll ${esc(fmt(n,s,m))} on your own dice and enter the total.</p><form id="askF" class="row"><input id="askV" type="number" inputmode="numeric" min="0" max="200" required style="width:110px" aria-label="Total"><button class="hot" type="submit">Use it</button><button type="button" data-act="close">Cancel</button></form>`);
     $('askV').focus();
-    $('askF').onsubmit=e=>{e.preventDefault();const v=+$('askV').value||0;close();res(v)};
+    $('askF').onsubmit=e=>{e.preventDefault();const v=+$('askV').value||0;close();broadcastRoll({label,total:v});res(v)};
   });
 }
 const getRoll=(label,n,s,m)=>S.mode==='own'?askRoll(label,n,s,m):bigRoll({n,s,m,label});
@@ -882,6 +902,124 @@ function renderStory(){
 }
 setInterval(()=>{if(ADV&&inFight()&&foeTurn(ADV)>=0&&!DRIVING)renderStory()},3000);
 
+/* ---------- table view (TV / tablet map) ---------- */
+const TABLEC=(location.hash.match(/^#table=([A-Za-z0-9-]+)/)||[])[1];
+const TABLE=!!TABLEC;
+const SPOTS=[
+  {h:[[300,480],[380,640]],f:[[1220,380],[1360,300],[1340,560],[1470,450]]},
+  {h:[[230,420],[230,580]],f:[[880,360],[1010,560]]},
+  {h:[[240,660],[370,740]],f:[[780,300],[1000,470],[1220,310]]},
+  {h:[[420,720],[560,770]],f:[[800,430]]},
+  {h:[[300,740],[440,790]],f:[[1100,380]]}
+];
+function seededRand(seed){let x=seed;return()=>(x=x*16807%2147483647)/2147483647}
+function mapArt(sc){
+  const r=seededRand(sc*977+13);
+  if(sc===0){
+    let planks='';for(let k=0;k<11;k++){const x=600+k*40;planks+=`<rect x="${x}" y="488" width="30" height="74" rx="3" fill="${k===2?'#5a2b18':'#8a5a33'}" stroke="#2a160c" stroke-width="3"/>${k===2?`<path d="M${x+6} 500 l10 22 l-8 14 l10 18" stroke="#1a0a05" stroke-width="3" fill="none"/>`:''}`}
+    return `<defs><linearGradient id="ch" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#140712"/><stop offset=".5" stop-color="#030105"/><stop offset="1" stop-color="#140712"/></linearGradient></defs>
+    <rect width="1600" height="900" fill="#4a362b"/>
+    <path d="M610 0 Q560 200 600 420 Q640 640 580 900 L1060 900 Q1010 650 1040 430 Q1080 200 1020 0Z" fill="url(#ch)"/>
+    <path d="M610 0 Q560 200 600 420 Q640 640 580 900 L560 900 Q620 640 580 420 Q540 200 590 0Z" fill="#2a1c15"/>
+    ${Array.from({length:50},()=>{const x=r()<.5?r()*540:1080+r()*520;return `<circle cx="${x}" cy="${r()*900}" r="${4+r()*14}" fill="#5a4436" opacity=".6"/>`}).join('')}
+    <line x1="560" y1="484" x2="1080" y2="484" stroke="#c9a464" stroke-width="6"/><line x1="560" y1="566" x2="1080" y2="566" stroke="#c9a464" stroke-width="6"/>${planks}
+    <rect x="548" y="470" width="14" height="110" fill="#5a3a18"/><rect x="1078" y="470" width="14" height="110" fill="#5a3a18"/>
+    <text x="820" y="200" class="mlab" text-anchor="middle">the chasm</text><text x="680" y="610" class="mlab" text-anchor="middle" style="font-size:22px">rotten plank</text>`;
+  }
+  if(sc===1){
+    let mirrors='';for(let k=0;k<6;k++){const x=260+k*210;mirrors+=`<g><rect x="${x}" y="70" width="120" height="150" rx="60" fill="url(#mg)" stroke="#c9a464" stroke-width="8"/><path d="M${x+30} 110 l60 70" stroke="#fff" stroke-width="3" opacity=".25"/></g><g><rect x="${x+80}" y="680" width="120" height="150" rx="60" fill="url(#mg)" stroke="#c9a464" stroke-width="8"/></g>`}
+    return `<defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fb8c8"/><stop offset="1" stop-color="#3b4b58"/></linearGradient><pattern id="tile" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="80" height="80" fill="#2c2230"/><rect width="40" height="40" fill="#382c3e"/><rect x="40" y="40" width="40" height="40" fill="#382c3e"/></pattern></defs>
+    <rect width="1600" height="900" fill="#150d18"/><rect x="120" y="240" width="1360" height="420" fill="url(#tile)"/>
+    <rect x="0" y="0" width="1600" height="240" fill="#22162a"/><rect x="0" y="660" width="1600" height="240" fill="#22162a"/>${mirrors}
+    <rect x="1440" y="330" width="120" height="240" rx="60" fill="#0b0810" stroke="#e9c98a" stroke-width="10"/><text x="1500" y="610" class="mlab" text-anchor="middle">no reflection</text>`;
+  }
+  if(sc===2){
+    const vents=[[620,520],[880,250],[1080,640],[1300,480],[520,280]].map(([x,y])=>`<path d="M${x-40} ${y} l25 -8 l20 14 l35 -10" stroke="#120806" stroke-width="7" fill="none"/><g class="steam"><circle cx="${x}" cy="${y-30}" r="26" fill="#e8e0d8" opacity=".35"/><circle cx="${x+18}" cy="${y-62}" r="20" fill="#e8e0d8" opacity=".25"/></g>`).join('');
+    return `<rect width="1600" height="900" fill="#2e2a28"/>
+    ${Array.from({length:60},()=>`<rect x="${r()*1600}" y="${r()*900}" width="${60+r()*90}" height="${40+r()*50}" fill="#383331" stroke="#24201e" stroke-width="3"/>`).join('')}
+    <ellipse cx="700" cy="780" rx="360" ry="90" fill="#1f4a5a" opacity=".85"/><ellipse cx="1350" cy="160" rx="190" ry="90" fill="#2f86a8" stroke="#9fd6ea" stroke-width="5"/><text x="1350" y="285" class="mlab" text-anchor="middle">healing spring</text>
+    <rect x="60" y="60" width="300" height="200" rx="16" fill="#1a1210"/><rect x="100" y="110" width="220" height="110" rx="10" fill="#ff7a2e"/><rect x="100" y="110" width="220" height="110" rx="10" fill="#ffd27a" opacity=".35"/><text x="210" y="300" class="mlab" text-anchor="middle">the forge</text>
+    ${vents}`;
+  }
+  if(sc===3){
+    const torches=[[200,200],[1400,200],[200,720],[1400,720]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="90" fill="#ff9a3c" opacity=".18"/><rect x="${x-8}" y="${y}" width="16" height="50" fill="#5a3a18"/><path d="M${x} ${y-36} q22 24 0 40 q-22 -16 0 -40z" fill="#ffb347"/>`).join('');
+    return `<rect width="1600" height="900" fill="#120c10"/><circle cx="800" cy="450" r="430" fill="#2c2026" stroke="#4a3640" stroke-width="14"/>
+    ${Array.from({length:14},(_,k)=>{const a=k/14*Math.PI*2;return `<line x1="${800+Math.cos(a)*150}" y1="${450+Math.sin(a)*150}" x2="${800+Math.cos(a)*420}" y2="${450+Math.sin(a)*420}" stroke="#241a20" stroke-width="5"/>`}).join('')}
+    <ellipse cx="800" cy="470" rx="170" ry="80" fill="#4a3c44" stroke="#7a6670" stroke-width="6"/>${torches}`;
+  }
+  return `<defs><radialGradient id="gold" cx=".4" cy=".35"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#b8861c"/></radialGradient></defs>
+  <rect width="1600" height="900" fill="#1a0c0a"/><path d="M0 0 H1600 V900 H0Z M120 120 Q800 -40 1480 140 Q1640 450 1460 780 Q800 960 140 790 Q-40 450 120 120Z" fill="#0c0505" fill-rule="evenodd"/>
+  ${Array.from({length:26},()=>{const x=700+r()*800,y=120+r()*600;return `<ellipse cx="${x}" cy="${y}" rx="${50+r()*90}" ry="${24+r()*40}" fill="url(#gold)" opacity="${.7+r()*.3}"/>`}).join('')}
+  ${Array.from({length:40},()=>`<circle cx="${r()*1600}" cy="${r()*900}" r="${2+r()*3}" fill="#ff7a3c" opacity="${.3+r()*.5}"/>`).join('')}`;
+}
+let TS={heroes:freshHeroes(),adv:null,scene:0,prev:{}};
+function tokenRing(cx,cy,rad,frac,color){
+  const c=2*Math.PI*rad;return `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="10"/><circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="${color}" stroke-width="10" stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`;
+}
+function drawTable(){
+  const A=TS.adv,sc=Math.min(A?A.sc:TS.scene,4),sp=SPOTS[sc];
+  const st=A?STORY[sc]?.steps[A.st]:null,fight=A&&st?.t==='fight'&&!A.cleared;
+  const ht=fight?(A.order[A.ti]||'')[0]==='h'?+(A.order[A.ti]||'')[1]:-1:-1;
+  const fj=fight?(A.order[A.ti]||'')[0]==='f'?+(A.order[A.ti]||'').slice(1):-1:-1;
+  let tok='';
+  TS.heroes.forEach((h,i)=>{
+    const [x,y]=sp.h[i],L=layers(h.hp),col=i===0?'#ff5a36':'#5cc0ff',down=h.hp<=0;
+    const hit=(TS.prev['h'+i]??h.hp)>h.hp;TS.prev['h'+i]=h.hp;
+    tok+=`<g class="tok${hit?' hit':''}${ht===i?' turn':''}" opacity="${down?.45:1}">
+      ${ht===i?`<circle cx="${x}" cy="${y}" r="74" fill="none" stroke="#f0c96a" stroke-width="6" class="glow"/>`:''}
+      ${tokenRing(x,y,58,L/5,col)}<circle cx="${x}" cy="${y}" r="48" fill="#1a0509" stroke="${col}" stroke-width="4"/>
+      <text x="${x}" y="${y+16}" class="tini">${esc((h.name||'?')[0].toUpperCase())}</text>
+      <text x="${x}" y="${y+100}" class="tname">${esc(h.name)}${down?' · down':''}</text></g>`;
+  });
+  if(fight)A.foes.forEach((f,j)=>{
+    const p=sp.f[j]||[900+j*120,300],big=f.k==='wyrm',rad=big?110:f.k==='mimic'?70:42,dead=f.hp<=0;
+    const hit=(TS.prev['f'+j]??f.hp)>f.hp;TS.prev['f'+j]=f.hp;
+    tok+=`<g class="tok${hit?' hit':''}${fj===j?' turn':''}" opacity="${dead?.25:1}">
+      ${fj===j?`<circle cx="${p[0]}" cy="${p[1]}" r="${rad+26}" fill="none" stroke="#ff4a3a" stroke-width="6" class="glow"/>`:''}
+      ${tokenRing(p[0],p[1],rad+10,f.hp/f.max,'#ff3b2f')}<circle cx="${p[0]}" cy="${p[1]}" r="${rad}" fill="${big?'#7a1410':'#3a1424'}" stroke="#ff8a6a" stroke-width="4"/>
+      <text x="${p[0]}" y="${p[1]+(big?24:12)}" class="tini" style="font-size:${big?64:30}px">${dead?'✕':esc(f.n.split(' ').map(w=>w[0]).join('').slice(0,2))}</text>
+      <text x="${p[0]}" y="${p[1]+rad+46}" class="tname">${esc(f.n)} ${f.hp}/${f.max}</text></g>`;
+  });
+  else if(sc===3)tok+=`<rect x="740" y="400" width="120" height="80" rx="10" fill="#6a4320" stroke="#e9c98a" stroke-width="5"/><rect x="740" y="400" width="120" height="24" fill="#8a5a2a"/>`;
+  else if(sc===4&&!(A&&A.done))tok+=`<circle cx="1100" cy="380" r="110" fill="#7a1410" stroke="#ff8a6a" stroke-width="4" opacity=".9"/><text x="1100" y="404" class="tini" style="font-size:64px">EW</text>`;
+  $('tsvg').innerHTML=mapArt(sc)+tok;
+  const turn=fight?(ht>=0?`${TS.heroes[ht].name}'s turn`:`${A.foes[fj]?.n||'Enemy'} acts`):A?.done?'Victory':'';
+  $('tside').innerHTML=`<h2>Scene ${sc+1}: ${esc(STORY[sc].name)}</h2>
+    ${turn?`<p class="tturn">${esc(turn)}${fight?` · round ${A.round}`:''}</p>`:''}
+    <div class="thero">${TS.heroes.map((h,i)=>`<div><b>${esc(h.name)}</b><span>${'●'.repeat(layers(h.hp))}${'○'.repeat(5-layers(h.hp))}</span><small>${h.mana}/${h.max} mana</small></div>`).join('')}</div>
+    <p class="tread">${esc(A?(A.st===0?STORY[sc].read:(st?.text||'')):STORY[sc].read)}</p>
+    <ol class="tlog">${(A?.log||[]).slice(0,6).map(m=>`<li>${esc(m)}</li>`).join('')}</ol>`;
+}
+function showFixedRoll(r){
+  $('rollLayer').innerHTML=`<div class="rollv"><div class="rollbox"><div class="rlabel">${esc(r.label||'Roll')}</div>${r.dc?`<div class="rdc">Difficulty Class<b>${r.dc}</b></div>`:''}
+  <div class="d20 spin${r.nat===20?' crit':r.nat===1?' fumble':''}">${D20}<div class="num" id="dnum">20</div></div>
+  <div class="rverdict" id="rverd"></div></div></div>`;
+  let t=0;const iv=setInterval(()=>{const n=$('dnum');if(!n)return clearInterval(iv);n.textContent=1+Math.floor(Math.random()*20);if(++t>16){clearInterval(iv);n.textContent=r.total;
+    const v=$('rverd');if(r.verdict){v.textContent=r.verdict;v.className='rverdict on '+(/Success/.test(r.verdict)?'win':'lose')}}},55);
+  clearTimeout(showFixedRoll.tm);showFixedRoll.tm=setTimeout(()=>{$('rollLayer').innerHTML=''},4200);
+}
+async function tableMain(){
+  document.body.classList.add('tablemode');
+  document.body.insertAdjacentHTML('afterbegin',`<div class="tbl"><div class="tmap"><svg id="tsvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet"></svg></div><aside class="tside" id="tside"><h2>Connecting…</h2></aside><button class="tfs" id="tfs">Full screen</button></div>`);
+  $('tfs').onclick=()=>{(document.documentElement.requestFullscreen?.()||Promise.resolve()).catch(()=>{})};
+  drawTable();
+  const code=normCode(TABLEC);
+  if(!code){$('tside').innerHTML='<h2>That table link is broken.</h2><p>Ask for a new one from the Room menu.</p>';return}
+  try{
+    await loadFB();if(!firebase.apps.length)firebase.initializeApp(FB);await firebase.auth().signInAnonymously();
+    const {id}=await derive(code,code);const ref=firebase.database().ref('rooms/'+id);
+    if(!(await ref.child('heroes').get()).val()){$('tside').innerHTML='<h2>No game in that room yet.</h2><p>Create the room on a phone first, then reload this screen.</p>';return}
+    const start=Date.now();
+    ref.child('heroes').on('value',s=>{const h=s.val();if(h){TS.heroes=[cleanHero(h[0]),cleanHero(h[1])];drawTable()}});
+    ref.child('adv').on('value',s=>{TS.adv=normA(s.val());drawTable()});
+    ref.child('scene').on('value',s=>{TS.scene=+s.val()||0;drawTable()});
+    ref.child('pause').on('value',s=>$('pause').classList.toggle('on',!!s.val()));
+    ref.child('roll').on('value',s=>{const r=s.val();if(r&&r.t>start)showFixedRoll(r)});
+  }catch(err){$('tside').innerHTML=`<h2>Couldn't connect.</h2><p>${esc(err?.message||'Check the connection and reload.')}</p>`}
+}
+function broadcastRoll(o){if(R&&!TABLE)R.ref.child('roll').set({...o,t:Date.now()}).catch(()=>{})}
+const tableURL=c=>location.origin+location.pathname+'#table='+c;
+
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,i=+b.dataset.h;
@@ -895,6 +1033,7 @@ document.addEventListener('click',e=>{
   else if(a==='kiss'){const h=S.heroes[i];h.kiss=true;const reviver=S.heroes[1-i];const v=(1-i)===1?12:6;setHP(i,v,`revived by ${reviver.name}'s Kiss of Life`);banner(`${reviver.name}'s Kiss of Life! ${h.name} is back with ${v/6} layer${v>6?'s':''}.`,true)}
   else if(a==='del'){const D=deck(),c=D[+b.dataset.i];if(!c)return;if(R){R.ref.child('deck/'+c.id).remove().catch(fbErr)}else{S.deck.splice(+b.dataset.i,1);render()}}
   else if(a==='invite')shareInvite();
+  else if(a==='tablelink'){const u=tableURL(S.room.name);modal(`<h2>Table view</h2><p class="note">Shows the map, tokens, narration and every dice roll on a TV, tablet or computer. Open this link in that screen's browser:</p><p style="overflow-wrap:anywhere"><b>${esc(u)}</b></p><p class="note">Or open the app there, tap Menu, then Table view, and enter code <b>${esc(S.room.name)}</b>.</p><div class="row"><button class="hot" id="tlCopy">Copy link</button><button data-act="close">Close</button></div>`);$('tlCopy').onclick=async()=>{try{await navigator.clipboard.writeText(u);banner('Link copied.',true)}catch(e){banner('Copy failed. Type the code on the TV instead.')}}}
   else if(a==='wipe'){modal(`<h2>Delete this room?</h2><p class="note">Removes the room, both heroes and every card in it for both phones. This can't be undone.</p><div class="row"><button class="hot" data-act="wipeGo">Delete room</button><button data-act="close">Cancel</button></div>`)}
   else if(a==='wipeGo'){const ref=R.ref;close();leave();ref.remove().then(()=>banner('Room deleted.',true)).catch(fbErr)}
   else if(a==='leave'){close();leave();banner('Left the room. Back to a one-phone game.',true)}
@@ -909,12 +1048,13 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save()});
-const APPV='1.6.0';
+const APPV='1.7.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>
   <button data-mx="dice">Dice: ${S.mode==='own'?'we roll our own':'the app rolls'}<span>Switch how rolls work</span></button>
   <button class="cool" data-mx="fb">Send feedback<span>Tell Nate what worked and what broke</span></button>
   <button data-mx="share">Share the app<span>Send the link to another couple</span></button>
+  <button data-mx="table">Table view<span>Use this screen as the map for a game in progress</span></button>
 </div><p class="note">Version ${APPV}</p><div class="row"><button data-act="close">Close</button></div>`)}
 function howTo(){modal(`<h2>How to play</h2>
 <p class="note">A two-player dungeon crawl for couples, 18+. You play as a team; the app can run the story for you.</p>
@@ -961,7 +1101,7 @@ function welcome(then){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mx]');if(!b)return;const m=b.dataset.mx;
   if(m==='how'){if(!S.ok18){howTo();$('layer').querySelector('[data-act=close]').onclick=e2=>{e2.stopPropagation();welcome(startFlow)}}else howTo()}
-  else if(m==='dice')pickMode();else if(m==='fb')feedback();else if(m==='share'){close();shareApp()}});
+  else if(m==='dice')pickMode();else if(m==='table'){modal(`<h2>Table view</h2><p class="note">Turns this screen into the shared map. Enter the room's invite code.</p><form id="tvF" class="row"><input id="tvC" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="flex:1 1 180px"><button class="hot" type="submit">Open map</button></form><div class="row" style="margin-top:10px"><button data-act="close">Cancel</button></div>`);$('tvF').onsubmit=e2=>{e2.preventDefault();const c=normCode($('tvC').value);if(!c){banner('Codes look like K7QM-2XPA-9RTD.');return}location.hash='#table='+c}}else if(m==='fb')feedback();else if(m==='share'){close();shareApp()}});
 $('menuBtn').onclick=menu;
 $('onlineBtn').onclick=()=>onlineModal();
 addEventListener('hashchange',checkInvite);
@@ -979,11 +1119,14 @@ document.addEventListener('click',e=>{if(e.target.id!=='confirmReset')return;
   else{const d=S.deck.map(c=>({...c,used:false}));const keep={mode:S.mode,lastRoom:S.lastRoom};S=fresh();S.deck=d;Object.assign(S,keep)}
   close();render();applyMode();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('pause').classList.remove('on')}});
+if(TABLE){tableMain()}else{
 ADV=S.room?null:normA(S.adv);
 render();applyMode();
 function startFlow(){checkInvite();if(!S.mode&&!$('layer').innerHTML)pickMode()}
 const rejoin=S.room?join(S.room.name,S.room.pass,S.room.me,false).then(()=>render()).catch(()=>{banner("Couldn't reach your room. Playing on this phone for now.")}):Promise.resolve();
 rejoin.finally(()=>{if(!S.ok18)welcome(startFlow);else startFlow()});
+}
+addEventListener('hashchange',()=>{if(/^#table=/.test(location.hash)!==TABLE)location.reload()});
 }
 </script>
 <script>

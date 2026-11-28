@@ -25,3 +25,7 @@ Static PWA served by GitHub Pages from the root of `main` (https://mrnubcakes.gi
 - Testers: first open shows an 18+ welcome; Menu has How to play, dice mode, Send feedback, Share.
   Feedback is pushed to `feedback/<id>` (write-only rule; Nate reads it in the Firebase console).
   Bump `APPV` in index.html together with `VERSION` in sw.js.
+- Table view: `#table=<invite code>` turns a browser (TV, tablet, laptop) into a read-only map:
+  `mapArt(scene)` SVG per scene, `SPOTS` token positions, narration and hero status in a side panel.
+  Phones broadcast each roll to `rooms/<id>/roll` and the table replays it big. The table does not
+  claim a hero or write presence.
