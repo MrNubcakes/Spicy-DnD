@@ -647,7 +647,7 @@ async function narrate(events,ln,sc){
   try{
     const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),9000);
     const r=await fetch(NARR_URL,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
-      body:JSON.stringify({events,heroes:S.heroes.map(h=>h.name),scene:STORY[Math.min(sc,4)].name,setting:STORY[Math.min(sc,4)].read})});
+      body:JSON.stringify({events,style:voiceName()==='storyteller'&&voiceMode()==='premium'?'storyteller':'',heroes:S.heroes.map(h=>h.name),scene:STORY[Math.min(sc,4)].name,setting:STORY[Math.min(sc,4)].read})});
     clearTimeout(tm);
     const d=await r.json().catch(()=>({}));
     if(!r.ok||!d.text)throw new Error(d.error||('status '+r.status));
@@ -684,9 +684,11 @@ function speakDevice(text){
     setTimeout(res,Math.max(4000,text.length*90));
   });
 }
-const DM_VOICES=[['draco','Draco','assertive (default)'],['odysseus','Odysseus','male storyteller'],['pluto','Pluto','deep, calm narrator'],['zeus','Zeus','commanding'],['orion','Orion','bold, authoritative'],['orpheus','Orpheus','smooth'],['helena','Helena','female, raspy'],['delia','Delia','female, calm']];
+const DM_VOICES=[['draco','Draco','assertive (default)'],['storyteller','Old Storyteller','deep, slow, by the fire'],['odysseus','Odysseus','male storyteller'],['pluto','Pluto','deep, calm narrator'],['zeus','Zeus','commanding'],['orion','Orion','bold, authoritative'],['orpheus','Orpheus','smooth'],['helena','Helena','female, raspy'],['delia','Delia','female, calm']];
 const voiceName=()=>DM_VOICES.some(v=>v[0]===S.voiceName)?S.voiceName:'draco';
-const ttsURL=(t,v)=>`${NARR_URL}/speak?v=${encodeURIComponent(v||voiceName())}&t=${encodeURIComponent(t)}`;
+const VSPK={storyteller:{spk:'pluto',rate:0.9}};
+const spk=v=>VSPK[v]?.spk||v;
+const ttsURL=(t,v)=>`${NARR_URL}/speak?v=${encodeURIComponent(spk(v||voiceName()))}&t=${encodeURIComponent(t)}`;
 function chunks(text){
   const ss=String(text).replace(/\s+/g,' ').trim().split(/(?<=[.!?…])\s+/);const out=[];let cur='';
   for(const x of ss){if(!out.length&&!cur){out.push(x);continue}if((cur+' '+x).trim().length>200&&cur){out.push(cur);cur=x}else cur=(cur+' '+x).trim()}
@@ -694,8 +696,8 @@ function chunks(text){
 }
 let VPOOL=null,VIDX=0;
 function pool(){if(!VPOOL){VPOOL=[new Audio(),new Audio()];VPOOL.forEach(a=>{a.preload='auto'})}return VPOOL}
-function loadChunk(t,v){const el=pool()[VIDX++%2];el.src=ttsURL(t,v);el.load();return el}
-function playEl(el){return new Promise((res,rej)=>{let done=false;const fin=f=>{if(!done){done=true;clearTimeout(tm);f()}};const tm=setTimeout(()=>fin(()=>rej(new Error('stalled'))),20000);el.onended=()=>fin(res);el.onerror=()=>fin(()=>rej(new Error('audio')));el.play().catch(e=>fin(()=>rej(e)))})}
+function loadChunk(t,v){const el=pool()[VIDX++%2];el.src=ttsURL(t,v);const r=VSPK[v||voiceName()]?.rate||1;el.preservesPitch=r===1;el.mozPreservesPitch=r===1;el.webkitPreservesPitch=r===1;el.defaultPlaybackRate=r;el.playbackRate=r;el.load();return el}
+function playEl(el){if(el.defaultPlaybackRate!==1)el.playbackRate=el.defaultPlaybackRate;return new Promise((res,rej)=>{let done=false;const fin=f=>{if(!done){done=true;clearTimeout(tm);f()}};const tm=setTimeout(()=>fin(()=>rej(new Error('stalled'))),20000);el.onended=()=>fin(res);el.onerror=()=>fin(()=>rej(new Error('audio')));el.play().catch(e=>fin(()=>rej(e)))})}
 async function speakPremium(text,v){
   const parts=chunks(text);if(!parts.length)return;
   let cur=loadChunk(parts[0],v);
@@ -1340,7 +1342,7 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('[data-die]');if
 function applyMode(){const own=S.mode==='own';['dice','result','hist','adv'].forEach(id=>$(id).hidden=own);$('mod').parentElement.hidden=own;$('adv').parentElement.hidden=own;$('ownNote').hidden=!own}
 function pickMode(){modal(`<h2>How do you want to roll?</h2><p class="note">You can switch any time from the Menu.</p><div class="choice"><button class="cool" data-mode="app">The app rolls<span>Big animated d20, DCs, advantage, crits</span></button><button data-mode="own">We roll our own dice<span>The app asks for your totals and tracks the rest</span></button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;close();applyMode();save();resumeSoon()});
-const APPV='1.16.1';
+const APPV='1.17.0';
 function menu(){modal(`<h2>Menu</h2><div class="choice">
   <button data-mx="vid">Watch how to play<span>2-minute video walkthrough</span></button>
   <button data-mx="how">How to play<span>Rules in two minutes</span></button>

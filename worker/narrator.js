@@ -40,6 +40,8 @@ async function speak(request, env, url, origin, headers, ctx) {
   }
 }
 
+const STORYTELLER = `\nStyle: narrate like a wise old storyteller by a fire. Unhurried and warm, with a touch of wonder. Short sentences, natural pauses (an occasional ellipsis), plain words. Never imitate or name any real person.`;
+
 const SYSTEM = `You are the narrator for a two-hero fantasy dungeon crawl played by a couple.
 Rewrite the game events you are given as vivid narration in 1 to 3 short sentences, second person plural or using the heroes' names.
 Rules:
@@ -77,12 +79,13 @@ export default {
     const heroes = (Array.isArray(body.heroes) ? body.heroes : []).slice(0, 2).map(h => String(h).slice(0, 24));
     const scene = String(body.scene || '').slice(0, 80);
     const setting = String(body.setting || '').slice(0, 300);
+    const style = body.style === 'storyteller' ? STORYTELLER : '';
     const user = `Scene: ${scene}\nSetting: ${setting}\nHeroes: ${heroes.join(' and ')}\nEvents, oldest first:\n- ${events.join('\n- ')}`.slice(0, MAX_CHARS);
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 160, system: SYSTEM, messages: [{ role: 'user', content: user }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 160, system: SYSTEM + style, messages: [{ role: 'user', content: user }] }),
     });
     if (!r.ok) return new Response(JSON.stringify({ error: 'narrator unavailable', status: r.status }), { status: 502, headers });
     const data = await r.json();
